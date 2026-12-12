@@ -15,6 +15,9 @@ jobs:
     timeout-minutes: 15
     container:
       image: archlinux:latest
+      # Arch's sway carries the file capability cap_sys_nice; without it in the container,
+      # running sway fails with "Operation not permitted"
+      options: --cap-add=SYS_NICE
     steps:
       - name: tools
         run: pacman -Syu --noconfirm --needed git make python qt6-declarative sway fuzzel
