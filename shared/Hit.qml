@@ -35,6 +35,7 @@ MouseArea {
 			task: { left: () => d.activate(task), right: x => menu(d.taskMenu(task), x) },
 			clock: { left: () => bar.calendar.toggle() },
 			rec: { left: () => Recorder.toggle(), right: x => menu(d.recMenu(), x - 160) },
+			themes: { left: () => Themes.toggle() },
 			volume: { left: () => bar.audio.toggle(at(width / 2)), right: () => bar.audio.toggle(at(width / 2)),
 				middle: () => Volume.toggleMute(), wheel: up => Volume.step(up) },
 			tray: { left: x => item.onlyMenu ? trayMenu(x) : item.activate(), middle: () => item.secondaryActivate(),

@@ -12,6 +12,12 @@ Scope {
 		target: Quickshell
 		function onReloadCompleted() { Quickshell.inhibitReloadPopup(); }
 	}
+	// qs -p <bar> ipc call themes shown true|false: the theme panel opened or closed (it and
+	// swaytheme say so); the bar's themes button shows it
+	IpcHandler {
+		target: "themes"
+		function shown(on: bool): void { Themes.shown = on; }
+	}
 	Variants {
 		model: Quickshell.screens
 		Scope {

@@ -17,14 +17,16 @@ make_repo() { # make_repo <dir>: swaytheme, theme_parts, and fixture themes alph
 	cp "$root/switch/swaytheme" "$r/switch/"
 	cp "$root/tools/check/theme_parts" "$r/tools/check/"
 	for t in alpha beta broken; do
-		mkdir -p "$r/themes/$t/bar" "$r/themes/$t/lock" "$r/themes/$t/mako" \
+		mkdir -p "$r/themes/$t/bar" "$r/themes/$t/lock" "$r/themes/$t/panel" "$r/themes/$t/mako" \
 			"$r/themes/$t/fuzzel" "$r/themes/$t/sway"
 		echo "$t: a fixture theme." > "$r/themes/$t/README.md"
 		echo "// $t bar" > "$r/themes/$t/bar/shell.qml"
 		echo "// $t lock" > "$r/themes/$t/lock/shell.qml"
+		echo "// $t panel" > "$r/themes/$t/panel/shell.qml"
 		echo "$t mako" > "$r/themes/$t/mako/config"
 		echo "$t fuzzel" > "$r/themes/$t/fuzzel/fuzzel.ini"
 		echo "# $t look" > "$r/themes/$t/sway/look.conf"
+		echo '{}' > "$r/themes/$t/about.json"
 	done
 	rm "$r/themes/broken/lock/shell.qml"
 }
@@ -190,6 +192,104 @@ PATH=$oldpath
 n="B8 a failing qs kill (no bar running) is ignored: exit 0"
 if [ "$rc" -eq 0 ] && [ -z "$err" ] && grep -qF "qs kill -p" "$D/stublog"; then ok "$n"
 else failed "$n" "exit $rc, stderr [$err]"; fi
+
+# B9-B13: the panel (every fixture theme has one). Real stub commands in PATH log
+# what they were asked, and `qs kill` exits $KILL_RC (0: a panel was running, 1: none was)
+panel_test() { # panel_test <name>: a new test with panels and a logging qs stub
+	new_test "$1"
+	mkdir -p "$D/bin"
+	cat > "$D/bin/qs" <<STUB
+#!/bin/sh
+echo "qs \$* SWAYTHEME=\${SWAYTHEME:-} SWAYTHEME_BAR=\${SWAYTHEME_BAR:-}" >> "$D/stublog"
+case "\$1" in kill) exit \${KILL_RC:-1} ;; esac
+exit 0
+STUB
+	printf '#!/bin/sh\n' > "$D/bin/swaymsg"
+	printf '#!/bin/sh\n' > "$D/bin/makoctl"
+	chmod +x "$D/bin/qs" "$D/bin/swaymsg" "$D/bin/makoctl"
+	: > "$D/stublog"
+}
+stubbed() { # stubbed <args...>: swaytheme with the stubs and no effects file
+	oldpath=$PATH
+	PATH=$D/bin:$PATH
+	EFF_UNSET=1
+	sw "$@"
+	EFF_UNSET=0
+	PATH=$oldpath
+}
+
+# B9
+panel_test B9
+sw set alpha
+: > "$D/stublog"
+KILL_RC=1
+export KILL_RC
+stubbed panel
+want_dir=$(readlink -f "$D/repo/themes/alpha")
+n="B9 panel with none open starts the current theme's panel from its real folder, told where swaytheme is"
+if [ "$rc" -eq 0 ] && grep -qxF "qs -n -d -p $want_dir/panel SWAYTHEME=$D/repo/switch/swaytheme SWAYTHEME_BAR=$link/bar" "$D/stublog" &&
+	[ "$(grep -c '^qs kill -p ' "$D/stublog")" -eq 3 ]; then ok "$n"
+else failed "$n" "exit $rc, stderr [$err], stubs [$(cat "$D/stublog")]"; fi
+
+# B10
+panel_test B10
+sw set alpha
+: > "$D/stublog"
+KILL_RC=0
+stubbed panel
+n="B10 panel with one open closes it, tells the bar, and starts none"
+if [ "$rc" -eq 0 ] && ! grep -q '^qs -n -d' "$D/stublog" &&
+	grep -qF "qs -p $link/bar ipc call themes shown false" "$D/stublog"; then ok "$n"
+else failed "$n" "exit $rc, stubs [$(cat "$D/stublog")]"; fi
+
+# B11
+panel_test B11
+sw set alpha
+: > "$D/stublog"
+KILL_RC=0
+stubbed panel open
+n="B11 panel open starts the current theme's panel and closes nothing"
+if [ "$rc" -eq 0 ] && grep -q '^qs -n -d -p ' "$D/stublog" && ! grep -q '^qs kill' "$D/stublog"; then ok "$n"
+else failed "$n" "exit $rc, stubs [$(cat "$D/stublog")]"; fi
+KILL_RC=1
+stubbed panel close
+n="B11 panel close closes every panel and starts none"
+if [ "$rc" -eq 0 ] && [ "$(grep -c '^qs kill -p ' "$D/stublog")" -eq 3 ] && [ "$(grep -c '^qs -n -d' "$D/stublog")" -eq 1 ]; then ok "$n"
+else failed "$n" "exit $rc, stubs [$(cat "$D/stublog")]"; fi
+
+# B12
+panel_test B12
+KILL_RC=1
+stubbed panel
+r1=$rc
+e1=$err
+sw set beta
+rm "$D/repo/themes/beta/panel/shell.qml"
+stubbed panel open
+n="B12 panel open exits 3 with no current theme, 4 when the theme has no panel"
+if [ "$r1" -eq 3 ] && [ "$e1" = "swaytheme: no current theme" ] && [ "$rc" -eq 4 ] &&
+	printf '%s\n' "$err" | grep -qF "beta has no panel/shell.qml"; then ok "$n"
+else failed "$n" "no link: exit $r1 [$e1]; no panel: exit $rc [$err]"; fi
+
+# B13
+new_test B13
+printf '{"name": "Alpha \\"A\\"", "short": "A"}\n' > "$D/repo/themes/alpha/about.json"
+rm "$D/repo/themes/beta/about.json"
+sw info
+r1=$rc
+o1=$out
+sw set alpha
+sw info
+n="B13 info prints the themes, their folders and about.json, and the current one, as JSON"
+if [ "$r1" -eq 0 ] && [ "$rc" -eq 0 ] && printf '%s' "$o1" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d["current"] is None
+assert [t["name"] for t in d["themes"]] == ["alpha", "beta", "broken"]
+assert d["themes"][0]["about"]["name"] == "Alpha \"A\"" and d["themes"][1]["about"] == {}
+assert d["themes"][0]["dir"].endswith("/repo/themes/alpha")' &&
+	[ "$(printf '%s' "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["current"])')" = alpha ]; then ok "$n"
+else failed "$n" "exit $r1/$rc, output [$o1] [$out]"; fi
 
 if [ "$fails" -eq 0 ]; then echo "switch tests: all passed"; exit 0; fi
 echo "switch tests: $fails failed"

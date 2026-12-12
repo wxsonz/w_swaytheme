@@ -43,13 +43,15 @@ indented() { # indented <name> <text> <cmd...>: exit 1 and an indented output li
 
 good_theme() { # good_theme <themes-dir>: writes <themes-dir>/theme, which passes every check
 	d=$1/theme
-	mkdir -p "$d/bar" "$d/lock" "$d/mako" "$d/fuzzel" "$d/sway"
+	mkdir -p "$d/bar" "$d/lock" "$d/panel" "$d/mako" "$d/fuzzel" "$d/sway"
 	printf 'Test theme.\n' > "$d/README.md"
 	printf 'import QtQuick\nItem {}\n' > "$d/bar/shell.qml"
 	printf 'import QtQuick\nItem {}\n' > "$d/lock/shell.qml"
+	printf 'import QtQuick\nItem {}\n' > "$d/panel/shell.qml"
 	printf 'font=Sans 10\n' > "$d/mako/config"
 	printf '[main]\nfont=Sans:size=10\n' > "$d/fuzzel/fuzzel.ini"
 	printf 'default_border none\n' > "$d/sway/look.conf"
+	printf '{"name": "Test", "short": "T", "line": "A test.", "type": "Sans", "shape": "square", "motion": "none"}\n' > "$d/about.json"
 }
 
 # B1
@@ -96,6 +98,19 @@ printf 'default_border sideways\n' > "$tmp/b4b-bad/theme/sway/look.conf"
 problem "B4b invalid sway line fails" "$tmp/b4b-bad/theme/sway/look.conf: sway -C failed" \
 	"$check/sway_look" "$tmp/b4b-bad"
 indented "B4b sway's error is indented" "Error on line 1" "$check/sway_look" "$tmp/b4b-bad"
+
+# B5
+good_theme "$tmp/b5-good"
+pass "B5 good about.json passes" "$check/theme_about" "$tmp/b5-good"
+good_theme "$tmp/b5-bad"
+printf '{"name": "Test", "short": "", "line": 3}\n' > "$tmp/b5-bad/theme/about.json"
+problem "B5 an empty short fails" "$tmp/b5-bad/theme/about.json: short must be a non-empty string" \
+	"$check/theme_about" "$tmp/b5-bad"
+problem "B5 a missing field fails" "$tmp/b5-bad/theme/about.json: motion must be a non-empty string" \
+	"$check/theme_about" "$tmp/b5-bad"
+good_theme "$tmp/b5-json"
+printf '{"name": "Test",\n' > "$tmp/b5-json/theme/about.json"
+problem "B5 broken JSON fails" "$tmp/b5-json/theme/about.json: not JSON" "$check/theme_about" "$tmp/b5-json"
 
 if [ "$fails" -eq 0 ]; then echo "checks tests: all passed"; exit 0; fi
 echo "checks tests: $fails failed"

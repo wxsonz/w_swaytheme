@@ -134,6 +134,7 @@ Scope {
 	function barMenu(): var {
 		return { title: "", pick: null, here: -1, items: [
 			{ label: "grid overview", act: sh("gridview toggle") },
+			{ label: "themes", act: () => Themes.toggle() },
 			{ sep: true },
 			{ label: Recorder.state === "idle" ? "record screen" : "stop recording", act: () => Recorder.toggle(),
 			  off: Recorder.state === "enc" },

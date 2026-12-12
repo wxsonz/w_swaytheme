@@ -15,4 +15,21 @@ THEME ?= simple
 shots:
 	tools/shots themes/$(THEME)
 
-.PHONY: check shots
+# make previews: every theme's preview/desk.png and lock.png for the theme panel (decisions/004),
+# shot in huewire's colours of the moment (read only).
+previews:
+	@for t in themes/*/; do SHOTS_COLOURS=live SHOTS_PREVIEW=1 tools/shots "$$t" || exit 1; done
+
+# make install: puts swaytheme on PATH (a link, so it still finds this repo) and the launcher's
+# "Themes" entry, which opens the theme panel. Writes PREFIX (~/.local), nothing in ~/.config.
+PREFIX ?= $(HOME)/.local
+
+install:
+	mkdir -p $(PREFIX)/bin $(PREFIX)/share/applications
+	ln -sfn $(CURDIR)/switch/swaytheme $(PREFIX)/bin/swaytheme
+	sed 's|@BIN@|$(PREFIX)/bin|' share/swaytheme.desktop.in > $(PREFIX)/share/applications/swaytheme.desktop
+
+uninstall:
+	rm -f $(PREFIX)/bin/swaytheme $(PREFIX)/share/applications/swaytheme.desktop
+
+.PHONY: check shots previews install uninstall

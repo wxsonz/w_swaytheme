@@ -1,0 +1,8 @@
+{
+	"name": "NVH × Sportsbrut",
+	"short": "NVH",
+	"line": "A broadcast for one desktop: scoreboard bar, killfeed, motion in held poses.",
+	"type": "Archivo",
+	"shape": "45° on focus",
+	"motion": "4 holds × 50 ms"
+}

@@ -517,6 +517,52 @@ PanelWindow {
 				}
 			}
 		}
+		// the themes button: the hanger (kit .thb, Neo-Y2K 着せかえ): 24 x 18, radius 9; chrome on hover,
+		// pink jelly with a white hanger while the theme panel is open (specs/y2k.md "Theme panel")
+		Item {
+			id: themesBtn
+			readonly property bool open: Themes.shown
+			width: 24
+			height: bar.h
+			Rectangle {
+				anchors.centerIn: parent
+				width: 24
+				height: 18
+				radius: 9
+				visible: themesHit.hovered || themesBtn.open
+				border.width: 1
+				border.color: themesBtn.open ? Style.pinkEdge : Style.chrome3
+				gradient: themesBtn.open ? pinkJelly : chromeGrad
+				Gradient {
+					id: pinkJelly
+					GradientStop { position: 0; color: Style.pinkCs[0] }
+					GradientStop { position: 0.46; color: Style.pinkCs[1] }
+					GradientStop { position: 0.54; color: Style.pinkCs[2] }
+					GradientStop { position: 1; color: Style.pinkCs[3] }
+				}
+				Gradient {
+					id: chromeGrad
+					GradientStop { position: 0; color: Style.white }
+					GradientStop { position: 0.38; color: Style.chrome1 }
+					GradientStop { position: 0.52; color: Style.chrome2 }
+					GradientStop { position: 1; color: Style.chrome1 }
+				}
+			}
+			Shape {
+				anchors.centerIn: parent
+				width: 12
+				height: 12
+				preferredRendererType: Shape.CurveRenderer
+				ShapePath {
+					strokeWidth: -1
+					fillColor: themesBtn.open ? Style.white : Style.chrome4
+					PathSvg {
+						path: "M5 0h2v1h-2zM4 1h1v1h-1zM7 1h1v1h-1zM7 2h1v1h-1zM6 3h1v1h-1zM5 4h2v1h-2zM4 5h4v1h-4zM3 6h2v1h-2zM7 6h2v1h-2zM2 7h2v1h-2zM8 7h2v1h-2zM1 8h2v1h-2zM9 8h2v1h-2zM0 9h12v1h-12z"
+					}
+				}
+			}
+			Hit { id: themesHit; bar: bar; does: "themes" }
+		}
 		// the tray: 16 px chrome discs with the icon in grey (kit .tray l.253)
 		Item {
 			width: trayRow.implicitWidth

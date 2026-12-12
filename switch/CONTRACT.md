@@ -1,7 +1,8 @@
 # CONTRACT: switch/
 
 ## Job
-Makes one theme the current one: links it in, then has the running programs reload.
+Makes one theme the current one: links it in, then has the running programs reload. Opens and
+closes the theme panel (decisions/004) and tells it what themes there are.
 
 ## Owns
 - `switch/swaytheme`, the command.
@@ -22,14 +23,26 @@ Makes one theme the current one: links it in, then has the running programs relo
   4. effect `makoctl reload`
 - Effects run through one function. With `SWAYTHEME_EFFECTS=<file>` set, it appends the
   command line to the file instead of running it (PROOF-9).
+- `swaytheme info`: one JSON object: `{"current": <name> | null, "themes": [{"name", "dir"
+  (absolute), "about" (the theme's about.json as it is, `{}` without one)}, ...]}`, themes as `list`
+  orders them. The panel reads this, never the folders.
+- `swaytheme panel [open|close]` (no argument: toggle). Panels are started from the theme's real
+  folder, `<repo>/themes/<name>/panel` (qs names an instance by the path it was given, so a panel
+  stays findable after the link flips), and closed by it:
+  - close: effect `qs kill -p <repo>/themes/<t>/panel` for each theme that has `panel/shell.qml`
+    (its exit code tells whether one was running), then effect `qs -p <link>/bar ipc call themes
+    shown false` (the bar's button), both quiet;
+  - open: with `SWAYTHEME=<repo>/switch/swaytheme` and `SWAYTHEME_BAR=<link>/bar` in its
+    environment, effect `qs -n -d -p <the link's target>/panel`;
+  - toggle: close; if none was running, open.
 - The repo is found from the script's own path (`readlink -f "$0"`), never from the cwd.
 
 ## Exit codes
 | Code | Means |
 |---|---|
 | 0, 2 | done; usage (unknown command, missing or extra argument) |
-| 3 | no such theme (`swaytheme: no theme <name>`); `current` with no link (`swaytheme: no current theme`) |
-| 4 | the theme lacks a part: theme_parts' lines on stderr; link unchanged, no effects |
+| 3 | no such theme (`swaytheme: no theme <name>`); `current`, `panel` or `panel open` with no link (`swaytheme: no current theme`) |
+| 4 | the theme lacks a part: theme_parts' lines on stderr; link unchanged, no effects. `panel` opening a theme with no `panel/shell.qml`: `swaytheme: <name> has no panel/shell.qml` |
 | 6 | linked, but an effect failed: `swaytheme: <command line> failed` on stderr; the later effects still run |
 | 1 | the link could not be written (mv's own error on stderr); the old link stays |
 
@@ -38,6 +51,7 @@ Makes one theme the current one: links it in, then has the running programs relo
 |---|---|
 | sway | `include ~/.config/w_swaytheme/current/sway/look.conf` |
 | the bar | `exec_always qs -n -d -p ~/.config/w_swaytheme/current/bar` |
+| the bar's themes button, the bar menu's "themes", the launcher's Themes entry | `~/.local/bin/swaytheme panel` (`make install`) |
 | sway-lock | `qs -p ~/.config/w_swaytheme/current/lock/shell.qml` |
 | mako | `mako -c ~/.config/w_swaytheme/current/mako/config` |
 | fuzzel | `fuzzel --config=~/.config/w_swaytheme/current/fuzzel/fuzzel.ini` |
@@ -58,6 +72,16 @@ Makes one theme the current one: links it in, then has the running programs relo
 
 - **B8** a second `set` where the `qs kill` stub exits 1 (no bar running): exit 0, nothing
   on stderr.
+- **B9** `panel` with a `qs` stub whose `kill` exits 1 (no panel running): a kill per theme with a
+  panel, then `qs -n -d -p <real folder>/panel` with `SWAYTHEME` and `SWAYTHEME_BAR` set; exit 0.
+- **B10** `panel` with the `kill` stub exiting 0 (one was running): no start; the bar is told
+  `themes shown false`.
+- **B11** `panel open` starts one and kills none; `panel close` kills every panel and starts none.
+- **B12** `panel` with no link exits 3 (`swaytheme: no current theme`); `panel open` on a theme
+  without `panel/shell.qml` exits 4 naming it.
+- **B13** `info` is valid JSON: `current` null with no link, the theme's name after `set`; the
+  themes in order with their absolute `dir`; `about` holds about.json as written (quotes
+  escaped in names), `{}` without one.
 
 ## Rules here
 - Tests never touch the real session: a temp copy of the repo layout (switch/, tools/check/,

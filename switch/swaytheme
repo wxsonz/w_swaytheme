@@ -1,6 +1,7 @@
 #!/bin/bash
 # swaytheme: makes one theme of themes/ the current one: links it in, then has the running
-# programs reload. Usage: swaytheme list | current | set <name>   (switch/CONTRACT.md)
+# programs reload; opens and closes the theme panel (decisions/004).
+# Usage: swaytheme list | current | info | set <name> | panel [open|close]   (switch/CONTRACT.md)
 set -eu
 
 repo=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -10,7 +11,7 @@ failed=0
 
 usage() { # usage: the usage line, exit 2
 	# 1. say how to call it, then stop
-	echo "usage: swaytheme list | current | set <name>" >&2
+	echo "usage: swaytheme list | current | info | set <name> | panel [open|close]" >&2
 	exit 2
 }
 
@@ -23,10 +24,10 @@ effect() { # effect [-q] <cmd...>: runs the command, or appends its line to $SWA
 		echo "$*" >> "$SWAYTHEME_EFFECTS"
 		return 0
 	fi
-	# 3. otherwise run it (-q: its own error output hidden too); on failure say which one
+	# 3. otherwise run it (-q: its own output hidden too); on failure say which one
 	# (unless -q), and return 1
 	if [ "$quiet" -eq 1 ]; then
-		"$@" 2>/dev/null && return 0
+		"$@" >/dev/null 2>&1 && return 0
 		return 1
 	fi
 	if "$@"; then return 0; fi
@@ -58,6 +59,58 @@ cmd_current() { # cmd_current: the name the link points at, exit 3 with no link
 	# 2. print the name of the folder the link points at
 	target=$(readlink "$link")
 	echo "${target##*/}"
+}
+
+json_str() { # json_str <text>: the text as a JSON string
+	# 1. escape backslashes, then quotes; names and paths here hold no control characters
+	t=${1//\\/\\\\}
+	printf '"%s"' "${t//\"/\\\"}"
+}
+
+cmd_info() { # cmd_info: the themes and the current one, as one JSON object, for the panel
+	# 1. the current theme's name, or null with no link
+	cur=null
+	if [ -L "$link" ]; then cur=$(json_str "$(cmd_current)"); fi
+	# 2. each theme: its name, its folder, and its about.json as it is ({} if it has none)
+	printf '{"current": %s, "themes": [' "$cur"
+	sep=
+	for name in $(cmd_list); do
+		dir=$repo/themes/$name
+		about='{}'
+		if [ -f "$dir/about.json" ]; then about=$(cat "$dir/about.json"); fi
+		printf '%s\n{"name": %s, "dir": %s, "about": %s}' "$sep" "$(json_str "$name")" "$(json_str "$dir")" "$about"
+		sep=,
+	done
+	printf '\n]}\n'
+}
+
+cmd_panel() { # cmd_panel [open|close]: no argument toggles the current theme's panel
+	mode=${1:-toggle}
+	# 1. close (and toggle): every theme's panel, by the folder it was started from; note whether
+	# one was running (qs kill fails when none was), then tell the bar its button is out
+	if [ "$mode" != open ]; then
+		closed=0
+		for d in "$repo"/themes/*/; do
+			d=${d%/}
+			[ -f "$d/panel/shell.qml" ] || continue
+			if effect -q qs kill -p "$d/panel"; then closed=1; fi
+		done
+		effect -q qs -p "$link/bar" ipc call themes shown false || true
+		if [ "$mode" = close ] || [ "$closed" -eq 1 ]; then return 0; fi
+	fi
+	# 2. open: the current theme's panel, from its real folder (qs names an instance by the path
+	# it was given, so this one stays findable after the link flips), told where this command is
+	if [ ! -L "$link" ]; then
+		echo "swaytheme: no current theme" >&2
+		exit 3
+	fi
+	dir=$(readlink -f "$link")
+	if [ ! -f "$dir/panel/shell.qml" ]; then
+		echo "swaytheme: ${dir##*/} has no panel/shell.qml" >&2
+		exit 4
+	fi
+	export SWAYTHEME=$repo/switch/swaytheme SWAYTHEME_BAR=$link/bar
+	effect qs -n -d -p "$dir/panel" || exit 6
 }
 
 cmd_set() { # cmd_set <name>: check the theme, flip the link, reload what runs
@@ -103,6 +156,15 @@ list)
 current)
 	[ $# -eq 1 ] || usage
 	cmd_current
+	;;
+info)
+	[ $# -eq 1 ] || usage
+	cmd_info
+	;;
+panel)
+	[ $# -le 2 ] || usage
+	case ${2:-toggle} in toggle | open | close) ;; *) usage ;; esac
+	cmd_panel "${2:-toggle}"
 	;;
 set)
 	[ $# -eq 2 ] || usage

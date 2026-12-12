@@ -1,0 +1,32 @@
+#!/bin/sh
+# B5 of themes/CONTRACT.md: every theme's about.json is one JSON object whose name, short, line,
+# type, shape and motion are non-empty strings (the theme panel's card).
+# Usage: theme_about <themes-dir>
+set -eu
+
+if [ $# -ne 1 ]; then echo "usage: $0 <themes-dir>" >&2; exit 2; fi
+themes=${1%/}
+if [ ! -d "$themes" ]; then echo "theme_about: no such folder: $themes" >&2; exit 2; fi
+
+fail=0
+for d in "$themes"/*/; do
+	f=${d}about.json
+	[ -f "$f" ] || continue # a missing one is theme_parts' line
+	python3 - "$f" <<'PY' || fail=1
+import json, sys
+f = sys.argv[1]
+try:
+	a = json.load(open(f))
+except ValueError as e:
+	print(f"{f}: not JSON: {e}")
+	sys.exit(1)
+if not isinstance(a, dict):
+	print(f"{f}: not a JSON object")
+	sys.exit(1)
+bad = [k for k in ("name", "short", "line", "type", "shape", "motion") if not isinstance(a.get(k), str) or not a[k]]
+for k in bad:
+	print(f"{f}: {k} must be a non-empty string")
+sys.exit(1 if bad else 0)
+PY
+done
+exit $fail

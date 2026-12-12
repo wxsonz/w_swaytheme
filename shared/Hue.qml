@@ -9,6 +9,10 @@ import Quickshell.Io
 Singleton {
 	id: root
 
+	// 0. true once the file was read (or found missing): a window that must not show the fallback
+	// colours first waits for it
+	property bool loaded: false
+
 	// 1. the scheme: huewire's "single", or for a light/dark pair its "dark" half
 	property var s: ({})
 	readonly property string name: s.theme_name ?? ""
@@ -66,7 +70,8 @@ Singleton {
 		watchChanges: true
 		printErrors: false
 		onFileChanged: reload()
-		onLoaded: root.parse(text())
+		onLoaded: { root.parse(text()); root.loaded = true; }
+		onLoadFailed: root.loaded = true
 	}
 
 	function parse(t: string): void {

@@ -64,6 +64,19 @@ Haiku workers then built the w-98 and Neo-Y2K bars and locks on that pattern. w-
 derived from its rules (the kit has none). Phase 2 (the cutover) and phase 3 (simple on
 `shared/`) are still open, and still need the owner's OK.
 
+7. **Theme panel** (decisions/004): a themes button in every bar and a launcher entry open
+   a panel, in the current theme's look, that lists the themes with previews and switches.
+   Designed in the kit first (~/_dot/rice: a "theme switcher" for each style; simple's from its
+   own popups), then built: `swaytheme panel`, `themes/<t>/panel/`, the bars' button. Then the
+   cutover (phase 2), with the owner's OK.
+   Built 2026-12-12: the kit's three panel sections (rice 428c3b4); `swaytheme info` and
+   `panel` (B9–B13), `shared/PanelShell.qml`, `Picture`, `Themes`, every theme's `about.json`
+   (B5), `make previews` (each theme's `preview/` in huewire's colours of the moment), `make
+   install` (swaytheme on PATH and the launcher's "Themes"; run at the cutover); NVH's panel and
+   KIT button by the lead as the worked example, w-98's, Neo-Y2K's and simple's panels by Haiku
+   workers from specs/w98.md, specs/y2k.md and specs/panel.md. simple's bar gets its button at
+   the cutover, when it stops being a copy.
+
 ## How the work runs
 - The lead (Opus) writes each task as a spec: the files, the kit section and its CSS
   values, the behaviour, the check. A Haiku worker builds it and runs `make check`. The

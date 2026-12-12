@@ -342,3 +342,47 @@ The window, bar, lock, calendar, audio and OSD are not config-only: the bar, loc
 - Loading and lock field have no rung in the kit (see Graphics ladder).
 - The discrepancy in Motion rules (infinite blink and marquee against "no idle animation").
 - Six fonts must be installed; none is on this machine.
+
+## Theme panel
+decisions/004. Kit: ~/_dot/rice/theme-kit.html, Neo-Y2K section "12 着せかえ THEMES", CSS
+`.kit-y2k .thb` and `.kit-y2k .tp ...` (after `/* ネオY2K: 着せかえ, a window with a phone's theme
+gallery */`), the kit's `.win`, `.lcd`, `.sticker`, `.kbd`, `.loading`, `.ant`, `.alertbar`; script
+`TPS.y2k`. Pictures at 1:1: out/kitref/y2k-{idle,pick,busy,fail}.png. Behaviour: specs/panel.md.
+
+- **Button** (`.thb`): 24 × 18, radius 9, the hanger pictogram (12 × 12, one bit, kit
+  `ICONS.hanger`; as one path: `M5 0h2v1h-2zM4 1h1v1h-1zM7 1h1v1h-1zM7 2h1v1h-1zM6 3h1v1h-1zM5 4h2v1h-2zM4 5h4v1h-4zM3 6h2v1h-2zM7 6h2v1h-2zM2 7h2v1h-2zM8 7h2v1h-2zM1 8h2v1h-2zM9 8h2v1h-2zM0 9h12v1h-12z`)
+  in `--chrome-4`; hover: the chrome gradient (`--gl-chrome`) with an inset 1px `--chrome-3`; open
+  (while `Themes.shown`): `--gl-pink`, the pictogram white, an inset 1px of pink 30% darker. In the
+  bar's right group, just left of the tray.
+- **Window** (`.win.tp`): 548 wide, 6px under the bar, `rightGap` 32; `.win`: radius 14, padding 4,
+  the bezel gradient, 1px `--chrome-4`, the drop (3px 3px 0, black 38%). Title bar (`.win .tb`): the
+  hanger at 2× (24px) in `--pink`, "着せかえ" M PLUS Rounded 1c 800 15px `--ink`, "THEMES" Zen Dots
+  9px `--chrome-4` tracking .1em, the three dots at the right (11px, lime/sky/pink jelly).
+- **Face** (`.win .bd`): `--paper`, radius 10, 1px `--chrome-3`; `.tp .bd`: padding 10, two
+  columns 288px + rest, gaps 10 (rows) 12 (columns).
+- **Left**: the pick's `desk` picture, 288 wide at 16:9, radius 10, a 3px white border, a 1px
+  `--chrome-3` ring and the drop. 10px under it an LCD (`.lcd`) the full width: 20px tall, radius 4,
+  `--lcd` with the 2px scan lines, `--lcd-ink` DotGothic16 16px, the "着" label (a 15px `--lcd-ink`
+  circle, M PLUS Rounded 800 10px in `--lcd`), then the pick's `title`. 4px under it the pick's
+  `line`: M PLUS Rounded 800 12px/1.45 `--chrome-4`.
+- **Tiles** (`.tp .tiles`, `.tp .tile`): two columns, gaps 16 (rows) 12 (columns), padding-top 8. A
+  tile: radius 12, fill `mix(--paper, --chrome-2 35%)`, 1px `--chrome-3`, padding 4 4 6; the theme's
+  `lock` picture the tile's width, radius 7; under it its Japanese label (M PLUS Rounded 800
+  13px `--ink`: nvh 中継, simple いつもの, w98 ドット, y2k ケータイ; another theme: its `short`) and
+  caption (`short` in capitals, Zen Dots 8px `--chrome-4`, tracking .1em). The pick (`.tile.s`):
+  `--gl-pink`, border pink 30% darker, a 3px white ring and 1px `--pink` outside it, labels white,
+  a yellow "✦" (17px) at its top-right (-7, -11). The worn one: the sticker "使用中" (`.sticker`:
+  `--yellow` pill, `--sun` text M PLUS Rounded 800 11px, padding 4 7, 2px white border, the drop,
+  rotated -12°) at its top-left (-12, -12).
+- **Footer** (`.tp .ftr`): the full width, a 2px dotted `--chrome-2` rule above, padding-top 8,
+  min 30px, M PLUS Rounded 800 12px `--chrome-4`: keys (`.kbd`: 800 10px, padding 3 6, 1px
+  `--chrome-3`, radius 5, white, `--chrome-4`, a 1px `--chrome-3` shadow) "←→" 選ぶ, "⏎" 決定, "Esc"
+  戻る. At the right: busy, the phone's 通信中 (`.loading` in `--ink`: the five antenna bars, then
+  通信中, then three 8px dots, `--chrome-4` off and pink on), stepping over `busyMs` as the kit's
+  eight steps of 140 ms do (bars ceil(i×5/8), dots i mod 4); done "着せかえ完了 ✦"; same "いま使用中 ✦";
+  fail: the keys go and the alert pill (`.alertbar`: the red jelly, 2px white border, the drop,
+  white 800 13px; "!" in a 26px white circle in `--sun`) says 着せかえ失敗 with `session.message`
+  in an LCD after it.
+- **Motion** (`TPS.y2k`): the window opens with the jelly pop (scale .84, 1.1, .96, 1, 45 ms each,
+  from its top-right); a picked tile pops the same way; after a switch the sticker pops onto the new
+  worn tile (.4, 1.15, .95, 1). `columns`: 2 (up and down move a row). Nothing moves while idle.

@@ -1,0 +1,8 @@
+{
+	"name": "w-98",
+	"short": "W-98",
+	"line": "A PC-98 deck: bevelled plates, 16-dot type, reverse video.",
+	"type": "DotGothic16",
+	"shape": "radius 0",
+	"motion": "8px steps"
+}

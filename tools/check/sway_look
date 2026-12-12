@@ -13,6 +13,7 @@ themes=${1%/}
 if [ ! -d "$themes" ]; then echo "sway_look: no such folder: $themes" >&2; exit 2; fi
 
 tmp=$(mktemp -d)
+mkdir -m 700 "$tmp/run"
 trap 'rm -rf "$tmp"' EXIT
 fail=0
 for d in "$themes"/*/; do
@@ -34,7 +35,11 @@ for d in "$themes"/*/; do
 
 	cp "$f" "$tmp/config"
 	rc=0
-	sway --unsupported-gpu -C -c "$tmp/config" > "$tmp/out" 2>&1 || rc=$?
+	# on the headless backend with a runtime folder of its own: never the live session's display,
+	# and a bare CI runner has neither display nor runtime folder (sway -C aborts without one)
+	env -u WAYLAND_DISPLAY -u DISPLAY XDG_RUNTIME_DIR="$tmp/run" WLR_BACKENDS=headless \
+		WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
+		sway --unsupported-gpu -C -c "$tmp/config" > "$tmp/out" 2>&1 || rc=$?
 	if [ "$rc" -ne 0 ]; then
 		echo "$f: sway -C failed"
 		sed 's/^/    /' "$tmp/out"

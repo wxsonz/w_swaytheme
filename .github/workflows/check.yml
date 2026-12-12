@@ -1,0 +1,24 @@
+# make check: the tests of the checks and of the switcher, then every check against themes/
+# (QML parses, fuzzel and sway configs, each theme's parts, links and about.json). On Arch, the
+# system the themes run on. The screenshots (tools/shots) need a headless sway with Quickshell
+# and the kit's fonts, so they run on the desktop, not here.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: archlinux:latest
+    steps:
+      - name: tools
+        run: pacman -Syu --noconfirm --needed git make python qt6-declarative sway fuzzel
+      - uses: actions/checkout@v5
+      # the checkout belongs to another user than the container's root
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: make check

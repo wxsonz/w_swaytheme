@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# tools/shots: photographs a theme's bar (with three windows open), its popups (calendar, audio,
-# menu), launcher, notification and lock screen in a private headless sway (its own temp HOME, XDG
-# folders and Wayland socket), never the real session or ~/.config. Fonts: <repo>/out/data/fonts
-# (XDG_DATA_HOME=<repo>/out/data tools/fonts) when it exists.
+# tools/shots: photographs a theme's bar (with three windows open), the desk, its popups (calendar,
+# audio, menu), its theme panel (open, a pick, a switch to the next theme and back), launcher,
+# notification and lock screen in a private headless sway (its own temp HOME, XDG folders and
+# Wayland socket), never the real session or ~/.config. The theme is made current there through
+# switch/swaytheme's link, and the bar runs from the link, as sway runs it after the cutover.
+# Fonts: <repo>/out/data/fonts (XDG_DATA_HOME=<repo>/out/data tools/fonts) when it exists.
+# Colours: the test fixture's; SHOTS_COLOURS=live copies huewire's real files instead (read only).
+# SHOTS_PREVIEW=1 also writes the theme's preview/desk.png and preview/lock.png (make previews).
 # Usage: tools/shots <theme-folder> [<out-folder>]   (default out: <repo>/out/<theme-name>/)
 set -eu
 
@@ -24,6 +28,18 @@ for f in sway/huewire.conf mako/huewire fuzzel/huewire.ini scheme.json; do
 done
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
+# this run's shots only: last run's files (a popup this bar doesn't offer) would pass for new ones
+for f in bar desk screen base calendar audio menu panel panel-pick panel-busy panel-switched launcher \
+	notification lock; do
+	rm -f "$out/$f.png"
+done
+if [ "${SHOTS_COLOURS:-}" = live ]; then
+	live_scheme=${XDG_CACHE_HOME:-$HOME/.cache}/huewire/scheme.json
+	live_cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+	for f in "$live_scheme" "$live_cfg/sway/huewire.conf" "$live_cfg/mako/huewire" "$live_cfg/fuzzel/huewire.ini"; do
+		[ -f "$f" ] || { echo "shots: SHOTS_COLOURS=live, but $f is missing" >&2; exit 2; }
+	done
+fi
 
 # 2. a private temp folder: HOME, the XDG folders, the sway socket; everything started is killed on exit
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/shots.XXXXXX")
@@ -35,6 +51,10 @@ cleanup()
 	for p in qs.log lock.log fuzzel.log mako.log; do
 		[ -f "$tmp/$p" ] && [ -n "${out:-}" ] && [ -d "${out:-}" ] && cp "$tmp/$p" "$out/$p" 2>/dev/null || true
 	done
+	# the panels qs started as daemons, by their folders (only this temp runtime dir's instances)
+	if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ "${XDG_RUNTIME_DIR#"$tmp"/}" != "$XDG_RUNTIME_DIR" ]; then
+		for p in "$repo"/themes/*/panel; do qs kill -p "$p" >/dev/null 2>&1 || true; done
+	fi
 	for p in "${LOCK_PID:-}" "${QS_PID:-}" "${FUZZEL_PID:-}" ${WINS:-} "${SWAY_PID:-}"; do
 		[ -n "$p" ] && kill "$p" 2>/dev/null || true
 		[ -n "$p" ] && wait "$p" 2>/dev/null || true
@@ -54,15 +74,42 @@ export DBUS_SESSION_BUS_ADDRESS="unix:path=$tmp/run/no-session-bus"
 # huewire's colour files, at the paths the theme reads them from (HOME/.config, and the cache's
 # scheme.json, which shared/Palette.qml reads)
 mkdir -p "$tmp/home/.config" "$XDG_CACHE_HOME/huewire"
-cp -r "$fixtures/sway" "$fixtures/mako" "$fixtures/fuzzel" "$tmp/home/.config/"
-cp "$fixtures/scheme.json" "$XDG_CACHE_HOME/huewire/scheme.json"
+if [ "${SHOTS_COLOURS:-}" = live ]; then
+	mkdir -p "$tmp/home/.config/sway" "$tmp/home/.config/mako" "$tmp/home/.config/fuzzel"
+	cp "$live_cfg/sway/huewire.conf" "$tmp/home/.config/sway/"
+	cp "$live_cfg/mako/huewire" "$tmp/home/.config/mako/"
+	cp "$live_cfg/fuzzel/huewire.ini" "$tmp/home/.config/fuzzel/"
+	cp "$live_scheme" "$XDG_CACHE_HOME/huewire/scheme.json"
+else
+	cp -r "$fixtures/sway" "$fixtures/mako" "$fixtures/fuzzel" "$tmp/home/.config/"
+	cp "$fixtures/scheme.json" "$XDG_CACHE_HOME/huewire/scheme.json"
+fi
+# the terminals (foot) in huewire's colours, as ghostty has them
+python3 - "$XDG_CACHE_HOME/huewire/scheme.json" > "$tmp/foot.ini" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))["schemes"]
+s = d.get("single") or d.get("dark") or d.get("light")
+h = lambda c: c.lstrip("#")[:6]
+print("[main]\nfont=monospace:size=11\npad=12x10\n[colors-dark]")
+print("background=" + h(s["bg"]) + "\nforeground=" + h(s["fg"]))
+for i, c in enumerate(s["ansi"][:16]):
+	print(("regular%d" % i if i < 8 else "bright%d" % (i - 8)) + "=" + h(c))
+PY
+mkdir -p "$XDG_CONFIG_HOME/foot"
+cp "$tmp/foot.ini" "$XDG_CONFIG_HOME/foot/foot.ini"
+# the theme made current through the switcher's link, and the switcher where the bar finds it
+link=$XDG_CONFIG_HOME/w_swaytheme/current
+mkdir -p "$XDG_CONFIG_HOME/w_swaytheme" "$HOME/.local/bin"
+ln -s "$(readlink -f "$theme")" "$link"
+ln -s "$repo/switch/swaytheme" "$HOME/.local/bin/swaytheme"
+export PATH=$HOME/.local/bin:$PATH
 # the kit's fonts, downloaded into the repo's out/ (never the real home)
 if [ -d "$repo/out/data/fonts" ]; then
 	ln -s "$repo/out/data/fonts" "$XDG_DATA_HOME/fonts"
 fi
 
 # 3. start the headless sway with the theme's look; wait for its sockets
-printf 'output HEADLESS-1 resolution 2560x1440 scale 1\ninclude %s\n' "$theme/sway/look.conf" \
+printf 'output HEADLESS-1 resolution 2560x1440 scale 1\ninclude %s\n' "$link/sway/look.conf" \
 	> "$tmp/sway.conf"
 command -v sway >/dev/null || { echo "shots: sway not found" >&2; exit 1; }
 WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
@@ -100,18 +147,27 @@ guard()
 # 4. three windows for the task strip: a terminal running claude (as tmux titles it) and a browser
 # on desk 1, one more on desk 2 (the grid map shows it)
 guard
-win() { foot --app-id="$1" --title="$2" sleep 120 >/dev/null 2>&1 & WINS="${WINS:-} $!"; }
+win() { # win <app-id> <title> <text>: a terminal showing the text
+	foot --app-id="$1" --title="$2" sh -c 'printf "%b" "$1"; sleep 120' sh "$3" >/dev/null 2>&1 & WINS="${WINS:-} $!"
+}
+g='\033[32m' b='\033[34m' y='\033[33m' m='\033[35m' c='\033[36m' d='\033[2m' o='\033[0m'
+text1="${g}❯${o} swaytheme list\nnvh\nsimple\nw98\ny2k\n${g}❯${o} make check\n${d}== tests/switch.sh${o}\nok B1 list prints each theme folder\nok B9 panel opens the current theme's panel\n${d}== tools/check/theme_parts${o}\ncheck: ${g}all passed${o}\n${g}❯${o} "
+# the terminal's 16 colours (huewire's), two rows of blocks
+blocks=$(for i in 0 1 2 3 4 5 6 7; do printf '\\033[4%sm     ' "$i"; done; printf '\\033[0m\\n'; for i in 0 1 2 3 4 5 6 7; do printf '\\033[10%sm     ' "$i"; done; printf '\\033[0m')
+text2="${b}~/_dot/w_swaytheme${o} on ${m} main${o}\n${g}❯${o} git log --oneline -3\n${y}a7bf256${o} Themes nvh, w98, y2k on shared/\n${y}3094477${o} Setup: goal, plan, theme contract\n${g}❯${o} colors\n$blocks\n${g}❯${o} ${c}qs${o} -p themes/nvh/panel\n"
+text3="${g}❯${o} nvim PLAN.md\n"
+
 swaymsg -q workspace number 2
-win com.mitchellh.ghostty "nvim · ~/_dot/rice"
+win com.mitchellh.ghostty "nvim · ~/_dot/rice" "$text3"
 sleep 0.4
 swaymsg -q workspace number 1
-win com.mitchellh.ghostty "claude · ~/_dot/w_swaytheme"
+win com.mitchellh.ghostty "claude · ~/_dot/w_swaytheme" "$text1"
 sleep 0.3
-win chromium "Theme kit - Chromium"
+win chromium "Theme kit - Chromium" "$text2"
 sleep 0.5
 
 # 5. bar.png (required): Quickshell draws the bar; wait until the top strip is not one colour
-qs -p "$theme/bar" >"$tmp/qs.log" 2>&1 &
+qs -p "$link/bar" >"$tmp/qs.log" 2>&1 &
 QS_PID=$!
 drawn=0
 for i in $(seq 1 50); do
@@ -128,28 +184,102 @@ fi
 sleep 0.6   # the strip's unfold and the focus chip's draw-in
 grim -g '0,0 2560x64' "$out/bar.png"
 echo "shots: wrote $out/bar.png"
+grim "$out/desk.png" && echo "shots: wrote $out/desk.png"
 
 # 6. the popups, opened through the bar's IPC: each shot is the top 2560x720, then it closes
 pop() { # pop <png> <target> <open-fn> <close-fn>
 	# qs ipc call exits 0 even for a target that doesn't exist: ask what the bar offers first
-	qs -p "$theme/bar" ipc show 2>/dev/null | grep -qF "target $2" || { echo "shots: $1: the bar has no ipc $2"; return 0; }
-	qs -p "$theme/bar" ipc call "$2" "$3" >/dev/null 2>&1 || { echo "shots: $1: ipc $2 $3 failed"; return 0; }
+	qs -p "$link/bar" ipc show 2>/dev/null | grep -qF "target $2" || { echo "shots: $1: the bar has no ipc $2"; return 0; }
+	qs -p "$link/bar" ipc call "$2" "$3" >/dev/null 2>&1 || { echo "shots: $1: ipc $2 $3 failed"; return 0; }
 	sleep 0.4
 	grim -g '0,0 2560x720' "$out/$1" && echo "shots: wrote $out/$1"
-	qs -p "$theme/bar" ipc call "$2" "$4" >/dev/null 2>&1 || true
+	qs -p "$link/bar" ipc call "$2" "$4" >/dev/null 2>&1 || true
 	sleep 0.2
 }
 pop calendar.png calendar-HEADLESS-1 toggle toggle
 pop audio.png audio-HEADLESS-1 toggle toggle
 pop menu.png menu-HEADLESS-1 task close
+
+# 6b. the theme panel (decisions/004), when the theme has one: `swaytheme panel` opens it; a pick
+# and a switch to the next theme go through its IPC, as the keys would. The switch runs for real
+# in this sway: the link flips, the bar is killed and started again from the link (sway's
+# exec_always does that after the cutover), and the next theme's panel must open by itself.
+# Then everything goes back to this theme.
+panel=left-out
+pstate() { qs -p "$1/panel" ipc call panel state 2>/dev/null | grep -E '^(idle|busy|done|fail|same) ' || true; }
+bar_gone() { # bar_gone: wait up to 3 s for the bar to end (swaytheme set kills it), else end it
+	for i in $(seq 1 30); do kill -0 "$QS_PID" 2>/dev/null || break; sleep 0.1; done
+	kill "$QS_PID" 2>/dev/null || true
+	wait "$QS_PID" 2>/dev/null || true
+	QS_PID=
+}
+wait_panel() { # wait_panel <theme-dir>: until that theme's panel answers, 5 s at most
+	for i in $(seq 1 50); do [ -n "$(pstate "$1")" ] && return 0; sleep 0.1; done
+	return 1
+}
+if [ -f "$theme/panel/shell.qml" ]; then
+	guard
+	real=$(readlink -f "$theme")
+	next=$(swaytheme list | awk -v n="$name" 'NR == 1 { first = $0 } f { print; f = 0; done = 1 } $0 == n { f = 1 } END { if (!done) print first }')
+	nreal=$(readlink -f "$repo/themes/$next")
+	if swaytheme panel && wait_panel "$real"; then
+		sleep 1.2   # Hue's colours, then the face's open motion
+		grim -g '1460,0 1100x620' "$out/panel.png" && echo "shots: wrote $out/panel.png ($(pstate "$real"))"
+		qs -p "$real/panel" ipc call panel pick "$next" >/dev/null 2>&1
+		sleep 0.5
+		grim -g '1460,0 1100x620' "$out/panel-pick.png" && echo "shots: wrote $out/panel-pick.png ($(pstate "$real"))"
+		# the whole screen with the panel open: the README's picture of the theme (tools/gallery)
+		grim "$out/screen.png"
+		qs log -p "$real/panel" > "$out/panel.log" 2>&1 || true
+		qs -p "$real/panel" ipc call panel go >/dev/null 2>&1
+		sleep 0.45
+		grim -g '1460,0 1100x620' "$out/panel-busy.png" && echo "shots: wrote $out/panel-busy.png"
+		bar_gone   # swaytheme set kills the bar that runs from the link
+		qs -p "$link/bar" >>"$tmp/qs.log" 2>&1 &
+		QS_PID=$!
+		if [ "$(readlink "$link")" = "$nreal" ] && wait_panel "$nreal"; then
+			sleep 2
+			grim -g '1460,0 1100x620' "$out/panel-switched.png"
+			echo "shots: wrote $out/panel-switched.png ($(pstate "$nreal"); old panel: $(pstate "$real" | grep -q . && echo still open || echo gone))"
+			panel=ok
+		else
+			echo "shots: panel: after the switch the link is $(readlink "$link") and $next's panel did not open" >&2
+		fi
+		# the panels' logs (they run as daemons): next to the shots
+		qs log -p "$nreal/panel" > "$out/panel-next.log" 2>&1 || true
+		swaytheme panel close
+		sleep 0.3
+		[ -z "$(pstate "$real")$(pstate "$nreal")" ] || { echo "shots: panel: still open after swaytheme panel close" >&2; panel=left-out; }
+	else
+		qs log -p "$real/panel" > "$out/panel.log" 2>&1 || true
+		echo "shots: panel: swaytheme panel did not open it; its log: $out/panel.log" >&2
+	fi
+	# back to this theme: link, look and bar
+	swaytheme set "$name" 2>/dev/null || true
+	bar_gone
+fi
 kill "$QS_PID" 2>/dev/null || true
 wait "$QS_PID" 2>/dev/null || true
 QS_PID=
+# the bare desk (no bar): tools/gallery finds the launcher and the notification as what differs from it
+sleep 0.3
+grim "$out/base.png"
 
-# 7. launcher.png: fuzzel with the theme's config, its huewire include pointed at the fixture copy
+# 7. launcher.png: fuzzel with the theme's config, its huewire include pointed at the fixture copy.
+# It lists ten made-up generic programs, never what this machine has installed (the shots are
+# published); the system's icon themes are linked in for their icons.
+mkdir -p "$tmp/apps/applications"
+ln -s /usr/share/icons "$tmp/apps/icons"
+for a in "Calculator:accessories-calculator" "Calendar:office-calendar" "Files:system-file-manager" \
+	"Image Viewer:image-x-generic" "Music:multimedia-player" "Settings:preferences-system" \
+	"Terminal:utilities-terminal" "Text Editor:accessories-text-editor" "Themes:preferences-desktop-theme" \
+	"Web Browser:internet-web-browser"; do
+	printf '[Desktop Entry]\nType=Application\nName=%s\nIcon=%s\nExec=true\n' "${a%%:*}" "${a#*:}" \
+		> "$tmp/apps/applications/${a#*:}.desktop"
+done
 launcher_try()
 {
-	fuzzel --config="$tmp/fuzzel.ini" >"$tmp/fuzzel.log" 2>&1 &
+	XDG_DATA_DIRS=$tmp/apps fuzzel --config="$tmp/fuzzel.ini" >"$tmp/fuzzel.log" 2>&1 &
 	FUZZEL_PID=$!
 	sleep 1
 	if kill -0 "$FUZZEL_PID" 2>/dev/null && grim "$tmp/launcher.png" 2>>"$tmp/fuzzel.log"; then
@@ -239,4 +369,12 @@ if [ -f "$theme/lock/shell.qml" ]; then
 	fi
 fi
 
-echo "shots: done ($out): bar $([ "$drawn" -eq 1 ] && echo ok), launcher $launcher, notification $notification, lock $lock"
+# 10. previews for the theme panel (make previews): the desk and the lock, 1280 wide
+if [ "${SHOTS_PREVIEW:-0}" = 1 ] && [ -f "$out/desk.png" ] && [ "$lock" = ok ]; then
+	mkdir -p "$theme/preview"
+	magick "$out/desk.png" -resize 1280x "$theme/preview/desk.png"
+	magick "$out/lock.png" -resize 1280x "$theme/preview/lock.png"
+	echo "shots: wrote $theme/preview/desk.png and lock.png"
+fi
+
+echo "shots: done ($out): bar $([ "$drawn" -eq 1 ] && echo ok), panel $panel, launcher $launcher, notification $notification, lock $lock"

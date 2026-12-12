@@ -17,9 +17,17 @@ Every theme has every part below, at these paths (the switcher, phase 2, links t
 | notifications | `mako/config` | ~/.config/mako/config | mako |
 | launcher | `fuzzel/fuzzel.ini` | ~/.config/fuzzel/fuzzel.ini | fuzzel |
 | window look | `sway/look.conf` | lines of ~/_dot/sway/config | sway (`include`) |
+| card | `about.json` | - | the theme panel, through `swaytheme info` |
+| theme panel | `panel/shell.qml` + its QML | - | Quickshell, through `swaytheme panel` (decisions/004) |
 
 - `sway/look.conf` holds only look lines: borders, gaps, title bars, fonts, cursor. Never
   keys, outputs, inputs, workspaces or `exec`. It is valid sway config on its own.
+- `about.json` is one JSON object of strings: `name` (shown name), `short` (a word or two, for
+  cells), `line` (one sentence), `type`, `shape`, `motion` (a few words each: the theme's type,
+  shapes and motion, as the panels show them).
+- `preview/desk.png` and `preview/lock.png` (1280 wide) are the panel's pictures of the theme,
+  made by `make previews` (tools/shots in huewire's colours of the moment). Not a required part:
+  without them a panel shows a stand-in.
 - A theme's `README.md` opens with one sentence: what the theme is. Then where its design
   comes from (a section of the theme kit, or "today's look"), and a table of its files.
 
@@ -39,6 +47,9 @@ Every theme has every part below, at these paths (the switcher, phase 2, links t
   `include`, sway -C exits 0 even on a bad line),
   or holds a `bindsym`, `exec`, `output`, `input` or `workspace` line, then `make check`
   fails naming the theme and line.
+- **B5** When a theme's `about.json` isn't one JSON object with `name`, `short`, `line`,
+  `type`, `shape` and `motion` as non-empty strings, then `make check` fails naming the file
+  and each field (`tools/check/theme_about`).
 
 ## Rules here
 - No colours of its own: a theme takes huewire's, and may add only shades derived from

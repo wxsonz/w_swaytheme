@@ -15,6 +15,8 @@ number was read.
   states, motion (ms, easing, held poses). Then what fuzzel and mako can and can't express.
 - `fonts.md`, `bar-split.md`, `huewire-palette.md`, `qs-notifications.md`: one question
   each, asked on the file's first line under its title.
+- `panel.md`: the theme panel (decisions/004): what every theme's panel shows and does, and
+  simple's look (simple has no kit section, so its values are proposals from its own popups).
 
 ## Rules here
 - Every fact cites where it was read: a path, and a CSS selector, QML name or line number.

@@ -1,0 +1,66 @@
+#!/bin/sh
+# Builds docs/<theme>.png, the README's picture of each theme, from its shots in out/<theme>/
+# (tools/shots): the screen's top (bar, windows, the theme panel open), then a popup (the
+# calendar, else the audio popup), the launcher, the notification and the lock. Usage: tools/gallery [<theme>...] (default: every theme with shots).
+set -eu
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+command -v magick >/dev/null || { echo "gallery: magick (ImageMagick) not found" >&2; exit 1; }
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$repo/docs"
+
+W=1600 # the picture's width; the screen is shot at 2560x1440
+cell=394 gap=8 strip=260
+
+# part <shot> <bare> <out> <pad> [<top>]: the region of <shot> that differs from <bare>, <pad> px
+# around it.
+# With <top>, the difference is looked for below that line only (the bar changes too when a popup
+# opens) and the region then reaches up to the screen's top, so the popup shows under its bar.
+part() {
+	pad=$4 top=${5:-0}
+	box=$(magick "$1" "$2" -crop "+0+$top" +repage -compose difference -composite -colorspace gray \
+		-threshold 2% -format '%@' info:)
+	w=${box%%x*} rest=${box#*x}
+	h=${rest%%+*} rest=${rest#*+}
+	x=${rest%%+*} y=${rest#*+}
+	y=$((y + top))
+	x=$((x > pad ? x - pad : 0))
+	if [ "$top" -gt 0 ]; then h=$((y + h + pad)) y=0; else y=$((y > pad ? y - pad : 0)) h=$((h + 2 * pad)); fi
+	magick "$1" -crop "$((w + 2 * pad))x$h+$x+$y" +repage "$3"
+}
+
+# 1. which themes: the ones named, else every theme with a screen shot
+if [ $# -gt 0 ]; then names=$*; else
+	names=$(for d in "$repo"/out/*/; do [ -f "${d}screen.png" ] && basename "$d"; done)
+fi
+[ -n "$names" ] || { echo "gallery: no shots in out/ (run tools/shots themes/<t> first)" >&2; exit 1; }
+
+for t in $names; do
+	o=$repo/out/$t
+	for f in screen desk base launcher notification lock; do
+		[ -f "$o/$f.png" ] || { echo "gallery: $t: missing out/$t/$f.png (run tools/shots themes/$t)" >&2; exit 1; }
+	done
+	# the popup: the calendar, or the audio popup for a bar without one (simple's, a copy)
+	pop=$o/calendar.png
+	[ -f "$pop" ] || pop=$o/audio.png
+	[ -f "$pop" ] || { echo "gallery: $t: no calendar.png or audio.png in out/$t" >&2; exit 1; }
+	# 2. the parts: the popup against the desk's top, the launcher and notification against
+	# the bare desk; the lock whole
+	magick "$o/desk.png" -crop 2560x720+0+0 +repage "$tmp/top.png"
+	part "$pop" "$tmp/top.png" "$tmp/1.png" 24 48
+	part "$o/launcher.png" "$o/base.png" "$tmp/2.png" 24
+	part "$o/notification.png" "$o/base.png" "$tmp/3.png" 6
+	cp "$o/lock.png" "$tmp/4.png"
+	# 3. each part fitted into a cell of the strip, on the picture's ground
+	for i in 1 2 3 4; do
+		magick "$tmp/$i.png" -resize "${cell}x${strip}>" -background '#0b0b0c' -gravity center \
+			-extent "${cell}x${strip}" "$tmp/c$i.png"
+	done
+	# 4. the screen above, the strip under it
+	magick "$tmp/c1.png" "$tmp/c2.png" "$tmp/c3.png" "$tmp/c4.png" -background '#0b0b0c' \
+		-splice "${gap}x0" +append -chop "${gap}x0" "$tmp/strip.png"
+	magick "$o/screen.png" -crop 2560x880+0+0 +repage -resize "${W}x" "$tmp/strip.png" -background '#0b0b0c' -splice 0x8 -append \
+		-chop 0x8 -define png:compression-level=9 -strip "$repo/docs/$t.png"
+	echo "gallery: wrote docs/$t.png"
+done

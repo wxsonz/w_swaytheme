@@ -359,6 +359,34 @@ PanelWindow {
 			}
 			Pips { value: Battery.percent / 100; low: Battery.percent <= 15 && !Battery.charging }
 		}
+		// the themes button (kit .thb: 16 x 16, 調 in DotGothic16 16 px): plate2 at rest, a 1 px steel
+		// bevel on hover, accent while the theme panel is shown. Its click is Hit "themes" (below)
+		Item {
+			id: themesBtn
+			readonly property bool open: Themes.shown
+			width: Style.cellH + 16
+			height: bar.h
+			Rectangle {
+				x: 8
+				y: Math.floor((bar.h - Style.cellH) / 2)
+				width: Style.cellH
+				height: Style.cellH
+				color: themesBtn.open ? Style.accent : Style.plate2
+				Rectangle { visible: themesHit.hovered; width: parent.width; height: 1; color: Style.hi }
+				Rectangle { visible: themesHit.hovered; width: 1; height: parent.height; color: Style.hi }
+				Rectangle { visible: themesHit.hovered; y: parent.height - 1; width: parent.width; height: 1; color: Style.lo }
+				Rectangle { visible: themesHit.hovered; x: parent.width - 1; width: 1; height: parent.height; color: Style.lo }
+				Text {
+					anchors.fill: parent
+					horizontalAlignment: Text.AlignHCenter
+					verticalAlignment: Text.AlignVCenter
+					text: "調"
+					color: themesBtn.open ? Style.accentText : Style.ink
+					font { family: Style.font; pixelSize: 16 }
+				}
+			}
+			Hit { id: themesHit; bar: bar; does: "themes" }
+		}
 		// the tray: each item a 16 x 16 plate2 box with its icon, a click is its Hit (kit l.102)
 		Seg {
 			gap: 4

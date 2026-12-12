@@ -447,6 +447,49 @@ PanelWindow {
 			Pips { value: Battery.percent / 100; low: Battery.percent <= 15 && !Battery.charging }
 			Cond { height: bar.h; text: Battery.percent }
 		}
+		// the KIT cell: opens the theme panel (decisions/004; kit section 08): a 1 px outline on
+		// hover; while the panel is open, the paper slab with the 8 px 45° cut
+		Item {
+			id: kit
+			readonly property bool open: Themes.shown
+			width: kitRow.implicitWidth + 20
+			height: bar.h
+			Shape {
+				anchors.fill: parent
+				visible: kit.open
+				preferredRendererType: Shape.CurveRenderer
+				ShapePath {
+					strokeWidth: -1
+					fillColor: Style.paper
+					PathPolyline {
+						path: [Qt.point(0, 0), Qt.point(kit.width - 8, 0), Qt.point(kit.width, 8), Qt.point(kit.width, kit.height),
+							Qt.point(0, kit.height), Qt.point(0, 0)]
+					}
+				}
+			}
+			Rectangle {
+				anchors.fill: parent
+				visible: kitHit.hovered && !kit.open
+				color: "transparent"
+				border { width: 1; color: bar.ink }
+			}
+			Row {
+				id: kitRow
+				x: 10
+				height: bar.h
+				spacing: 5
+				Mono {
+					height: bar.h
+					topPadding: 3
+					verticalAlignment: Text.AlignTop
+					text: "k"
+					color: kit.open ? Style.ink : bar.label
+				}
+				Cond { height: bar.h; text: "kit"; color: kit.open ? Style.ink : bar.ink }
+			}
+			Rule { visible: !kit.open }
+			Hit { id: kitHit; bar: bar; does: "themes" }
+		}
 		// the tray: icons in grey, the kit's 14 px squares (kit l.644)
 		Part {
 			padL: 8
