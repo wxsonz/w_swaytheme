@@ -1,0 +1,68 @@
+# CONTRACT: switch/
+
+## Job
+Makes one theme the current one: links it in, then has the running programs reload.
+
+## Owns
+- `switch/swaytheme`, the command.
+- The link `${XDG_CONFIG_HOME:-$HOME/.config}/w_swaytheme/current` -> `<repo>/themes/<name>`
+  (absolute). Only this command writes it (FLOW-1).
+
+## Publishes: the command
+- `swaytheme list`: every folder of `<repo>/themes/`, sorted, one name per line.
+- `swaytheme current`: the name the link points at.
+- `swaytheme set <name>`: checks the theme has every part (`tools/check/theme_parts`, run on
+  a temp folder holding only a link to that theme), then:
+  1. if a current link exists: effect `qs kill -p <link>/bar` (before the flip: the bar
+     runs from the old theme's path). Its exit code is ignored: it fails when no bar runs.
+     Whether qs matches the bar by the link's path or the resolved one is checked in phase 2.
+  2. flips the link atomically: a new link under a temp name in the same folder, then
+     `mv -T` over the old one; nothing else is left in the folder
+  3. effect `swaymsg reload` (sway re-reads look.conf; its exec_always starts the bar again)
+  4. effect `makoctl reload`
+- Effects run through one function. With `SWAYTHEME_EFFECTS=<file>` set, it appends the
+  command line to the file instead of running it (PROOF-9).
+- The repo is found from the script's own path (`readlink -f "$0"`), never from the cwd.
+
+## Exit codes
+| Code | Means |
+|---|---|
+| 0, 2 | done; usage (unknown command, missing or extra argument) |
+| 3 | no such theme (`swaytheme: no theme <name>`); `current` with no link (`swaytheme: no current theme`) |
+| 4 | the theme lacks a part: theme_parts' lines on stderr; link unchanged, no effects |
+| 6 | linked, but an effect failed: `swaytheme: <command line> failed` on stderr; the later effects still run |
+| 1 | the link could not be written (mv's own error on stderr); the old link stays |
+
+## Read by (after the cutover, phase 2; ~/_dot/sway's side, not built here)
+| Program | Reaches the theme as |
+|---|---|
+| sway | `include ~/.config/w_swaytheme/current/sway/look.conf` |
+| the bar | `exec_always qs -n -d -p ~/.config/w_swaytheme/current/bar` |
+| sway-lock | `qs -p ~/.config/w_swaytheme/current/lock/shell.qml` |
+| mako | `mako -c ~/.config/w_swaytheme/current/mako/config` |
+| fuzzel | `fuzzel --config=~/.config/w_swaytheme/current/fuzzel/fuzzel.ini` |
+
+## Behaviours (one test each, tests/switch.sh)
+- **B1** `list` prints each theme folder, sorted, one per line.
+- **B2** `set <complete theme>` with no current link: the link points at the theme's absolute
+  path; the effects file holds exactly `swaymsg reload`, `makoctl reload`; exit 0.
+- **B3** `set` again to another theme: effects are `qs kill -p <link>/bar`, `swaymsg reload`,
+  `makoctl reload`, in that order; only `current` is left in the link's folder.
+- **B4** `set <unknown>`: exit 3, the message on stderr, link and effects file unchanged.
+- **B5** `set <theme missing lock/shell.qml>`: exit 4, `missing lock/shell.qml` on stderr,
+  link and effects file unchanged.
+- **B6** `current` after B2 prints the name; with no link it exits 3.
+- **B7** with a real effect failing (`SWAYTHEME_EFFECTS` unset, `PATH` stubs for `qs`,
+  `swaymsg`, `makoctl`, the `swaymsg` one exiting 1): exit 6, the link is flipped, the
+  `makoctl` stub still ran.
+
+- **B8** a second `set` where the `qs kill` stub exits 1 (no bar running): exit 0, nothing
+  on stderr.
+
+## Rules here
+- Tests never touch the real session: a temp copy of the repo layout (switch/, tools/check/,
+  fixture themes/), a temp `HOME` and `XDG_CONFIG_HOME`, `SWAYSOCK` and `WAYLAND_DISPLAY`
+  unset, `XDG_RUNTIME_DIR` a temp folder.
+
+## Done when
+- `make check` passes (tests/switch.sh is one of its tests).

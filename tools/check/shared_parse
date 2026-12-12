@@ -1,0 +1,13 @@
+#!/bin/sh
+# B1 of shared/CONTRACT.md: every QML file in shared/ parses (qmllint exits 0; warnings pass).
+# Takes the themes folder like every check (unused here): shared/ is found next to it.
+set -eu
+here=$(dirname "$(readlink -f "$0")")/../..
+fail=0
+for f in "$here"/shared/*.qml; do
+	[ -e "$f" ] || continue
+	rc=0
+	/usr/lib/qt6/bin/qmllint "$f" >/dev/null 2>&1 || rc=$?
+	if [ "$rc" -ne 0 ]; then echo "shared/$(basename "$f"): qmllint failed (exit $rc)"; fail=1; fi
+done
+exit $fail

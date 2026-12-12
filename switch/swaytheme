@@ -1,0 +1,114 @@
+#!/bin/bash
+# swaytheme: makes one theme of themes/ the current one: links it in, then has the running
+# programs reload. Usage: swaytheme list | current | set <name>   (switch/CONTRACT.md)
+set -eu
+
+repo=$(dirname "$(dirname "$(readlink -f "$0")")")
+cfg=${XDG_CONFIG_HOME:-$HOME/.config}/w_swaytheme
+link=$cfg/current
+failed=0
+
+usage() { # usage: the usage line, exit 2
+	# 1. say how to call it, then stop
+	echo "usage: swaytheme list | current | set <name>" >&2
+	exit 2
+}
+
+effect() { # effect [-q] <cmd...>: runs the command, or appends its line to $SWAYTHEME_EFFECTS
+	# 1. -q: a failure is normal for this one; say nothing about it
+	quiet=0
+	if [ "$1" = -q ]; then quiet=1; shift; fi
+	# 2. with SWAYTHEME_EFFECTS set, log the command line and stop here
+	if [ -n "${SWAYTHEME_EFFECTS:-}" ]; then
+		echo "$*" >> "$SWAYTHEME_EFFECTS"
+		return 0
+	fi
+	# 3. otherwise run it (-q: its own error output hidden too); on failure say which one
+	# (unless -q), and return 1
+	if [ "$quiet" -eq 1 ]; then
+		"$@" 2>/dev/null && return 0
+		return 1
+	fi
+	if "$@"; then return 0; fi
+	echo "swaytheme: $* failed" >&2
+	return 1
+}
+
+no_theme() { # no_theme <name>: exit 3
+	# 1. the theme is not a folder of themes/
+	echo "swaytheme: no theme $1" >&2
+	exit 3
+}
+
+cmd_list() { # cmd_list: every folder of themes/, sorted, one name per line
+	# 1. list the folders, skipping anything that is not one
+	for d in "$repo"/themes/*/; do
+		[ -d "$d" ] || continue
+		d=${d%/}
+		echo "${d##*/}"
+	done | sort
+}
+
+cmd_current() { # cmd_current: the name the link points at, exit 3 with no link
+	# 1. no link: say so and exit 3
+	if [ ! -L "$link" ]; then
+		echo "swaytheme: no current theme" >&2
+		exit 3
+	fi
+	# 2. print the name of the folder the link points at
+	target=$(readlink "$link")
+	echo "${target##*/}"
+}
+
+cmd_set() { # cmd_set <name>: check the theme, flip the link, reload what runs
+	name=$1
+	# 1. the name must be a folder of themes/ (no slash, no leading dot)
+	case $name in
+	'' | */* | .*) no_theme "$name" ;;
+	esac
+	dir=$repo/themes/$name
+	if [ ! -d "$dir" ]; then no_theme "$name"; fi
+	# 2. the theme must have every part: theme_parts on a temp folder holding only a link to it
+	tmp=$(mktemp -d)
+	trap 'rm -rf "$tmp"' EXIT
+	ln -s "$dir" "$tmp/$name"
+	if ! parts_out=$("$repo/tools/check/theme_parts" "$tmp" 2>&1); then
+		# 3. report theme_parts' lines with the theme's own path, and leave the link alone
+		printf '%s\n' "${parts_out//"$tmp/$name"/$dir}" >&2
+		exit 4
+	fi
+	# 4. a current link: stop its bar first, while the link still points at the old theme.
+	# Its exit code is ignored: qs kill fails when no bar is running, which is normal.
+	if [ -L "$link" ]; then
+		effect -q qs kill -p "$link/bar" || true
+	fi
+	# 5. flip the link: a new link under a temp name here, then mv -T over the old one
+	mkdir -p "$cfg"
+	new=$cfg/.current.$$
+	ln -s "$dir" "$new"
+	mv -T "$new" "$link" || { rm -f "$new"; exit 1; }
+	# 6. reload: sway re-reads look.conf and its exec_always starts the bar, then mako
+	effect swaymsg reload || failed=1
+	effect makoctl reload || failed=1
+	# 7. an effect failed: linked, but exit 6
+	if [ "$failed" -ne 0 ]; then exit 6; fi
+}
+
+# 1. dispatch: each command takes exactly its arguments
+case ${1:-} in
+list)
+	[ $# -eq 1 ] || usage
+	cmd_list
+	;;
+current)
+	[ $# -eq 1 ] || usage
+	cmd_current
+	;;
+set)
+	[ $# -eq 2 ] || usage
+	cmd_set "$2"
+	;;
+*)
+	usage
+	;;
+esac

@@ -1,0 +1,55 @@
+# colours by huewire (huewire uninstall removes these lines)
+include=/home/wxz/.config/mako/huewire
+
+# always show notifications on the laptop screen
+output=eDP-2
+
+# layout: the mail bubble, top right, 46 px from the top and 18 px from the right (kit l.1231)
+anchor=top-right
+outer-margin=46,18
+margin=8
+width=350
+height=160
+padding=12,14
+border-size=2
+border-radius=18
+max-visible=4
+sort=-time
+group-by=app-name,summary
+
+# type: Rounded Mplus 1c 14px (kit .bubble p, 500 1.6); the roles are set by the spans in format
+font=Rounded Mplus 1c 10.5
+
+# icons: the envelope disc, 28px and round
+icons=1
+max-icon-size=28
+icon-location=left
+icon-border-radius=14
+icon-path=/usr/share/icons/breeze-dark
+
+# a click takes you to the window the popup came from, then does the app's own click action
+# (~/_dot/sway/bin/sway-notify-jump; mako only runs on sway, KDE has its own popups)
+on-button-left=exec $HOME/.local/bin/sway-notify-jump "$id"
+
+default-timeout=5000
+ignore-timeout=0
+
+# markup: head 800 15px, caption Zen Dots 9px with .1em tracking (letter_spacing in 1/1024 pt),
+# sender 800 11px, body 500 14px (kit .bubble l.307-311)
+markup=1
+format=<span font_weight="800" size="11.25pt">メール受信</span> <span font_family="Zen Dots" size="6.75pt" letter_spacing="691">MAIL</span> <span font_weight="800" size="8.25pt">%a</span>\n<span font_weight="800" size="10.5pt">%s</span>\n<span font_weight="500" size="10.5pt">%b</span>
+
+[urgency=critical]
+default-timeout=0
+
+# alert banner (kit .alertbar l.314): a pill, bottom centre 18 px up, 13px 800 text
+anchor=bottom-center
+outer-margin=0,0,18,0
+width=360
+height=44
+padding=4,8
+border-radius=22
+format=<span font_weight="800" size="9.75pt">%s</span>  <span font_weight="500" size="9.75pt">%b</span>
+
+[grouped]
+format=<span font_weight="800" size="11.25pt">メール受信</span> <span font_family="Zen Dots" size="6.75pt" letter_spacing="691">%g</span>\n<span font_weight="800" size="10.5pt">%s</span>\n<span font_weight="500" size="10.5pt">%b</span>

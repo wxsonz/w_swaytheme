@@ -1,0 +1,20 @@
+#!/bin/sh
+# shared/CONTRACT.md "How a theme uses it": a theme on shared/ (it has bar/Style.qml) links
+# bar/shared and lock/shared to the repo's shared/, and lock/Style.qml to ../bar/Style.qml.
+set -eu
+themes=${1%/}
+repo=$(dirname "$(readlink -f "$0")")/../..
+shared=$(cd "$repo/shared" && pwd -P)
+fail=0
+for d in "$themes"/*/; do
+	[ -f "${d}bar/Style.qml" ] || continue
+	for l in bar/shared lock/shared; do
+		if [ ! -L "$d$l" ] || [ "$(cd "$d$l" 2>/dev/null && pwd -P)" != "$shared" ]; then
+			echo "${d%/}: $l must be a link to the repo's shared/"; fail=1
+		fi
+	done
+	if [ ! -L "${d}lock/Style.qml" ] || [ "$(readlink "${d}lock/Style.qml")" != "../bar/Style.qml" ]; then
+		echo "${d%/}: lock/Style.qml must be a link to ../bar/Style.qml"; fail=1
+	fi
+done
+exit $fail

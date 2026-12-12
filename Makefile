@@ -9,4 +9,10 @@ check:
 	for c in $(CHECKS); do echo "== $$c"; $$c themes || fail=1; done; \
 	if [ $$fail = 0 ]; then echo "check: all passed"; else echo "check: FAILED"; exit 1; fi
 
-.PHONY: check
+# make shots: photographs THEME (default simple) in a private headless sway into out/<theme>/.
+THEME ?= simple
+
+shots:
+	tools/shots themes/$(THEME)
+
+.PHONY: check shots

@@ -1,0 +1,54 @@
+// Hit: what a click, the wheel and a hover do on one thing of the bar, as simple's bar does them.
+// The theme draws the thing and lays a Hit over it: `Hit { bar: bar; does: "task"; task: modelData }`
+// (it fills its parent). `hovered` is for the theme's hover look. The table is in CONTRACT.md.
+import QtQuick
+import Quickshell
+import qs
+
+MouseArea {
+	id: hit
+	required property var bar
+	required property string does
+	property var task: null
+	property var group: null
+	property var item: null
+	readonly property bool hovered: containsMouse
+	anchors.fill: parent
+	hoverEnabled: does !== "bar"
+	acceptedButtons: does === "bar" ? Qt.RightButton : Qt.AllButtons
+
+	// x in the bar's coordinates, and a menu from Desk opened there
+	function at(mx: real): real { return mapToItem(null, mx, 0).x; }
+	function menu(m: var, x: real): void { bar.menu.open(x, m.title, m.items, m.pick, m.here); }
+	function trayMenu(x: real): void {
+		if (item.hasMenu)
+			bar.menu.openTray(x - 200, item.tooltipTitle || item.title || item.id, item.menu);
+	}
+	// per thing: left, middle, right (x: where), wheel (up: bool, dy: the raw delta); a right
+	// click not listed opens the bar's menu, any other button not listed does nothing
+	function row(): var {
+		const d = bar.desk;
+		return ({
+			bar: {},
+			map: { left: () => d.overview() },
+			group: { left: () => d.cycle(group) },
+			task: { left: () => d.activate(task), right: x => menu(d.taskMenu(task), x) },
+			clock: { left: () => bar.calendar.toggle() },
+			rec: { left: () => Recorder.toggle(), right: x => menu(d.recMenu(), x - 160) },
+			volume: { left: () => bar.audio.toggle(at(width / 2)), right: () => bar.audio.toggle(at(width / 2)),
+				middle: () => Volume.toggleMute(), wheel: up => Volume.step(up) },
+			tray: { left: x => item.onlyMenu ? trayMenu(x) : item.activate(), middle: () => item.secondaryActivate(),
+				right: x => trayMenu(x), wheel: (up, dy) => item.scroll(dy, false) },
+		})[does] ?? {};
+	}
+	onClicked: mouse => {
+		const r = row(), x = at(mouse.x);
+		if (mouse.button === Qt.LeftButton && r.left) r.left(x);
+		else if (mouse.button === Qt.MiddleButton && r.middle) r.middle(x);
+		else if (mouse.button === Qt.RightButton) r.right ? r.right(x) : menu(bar.desk.barMenu(), x);
+	}
+	onWheel: wheel => {
+		const r = row();
+		if (r.wheel) r.wheel(wheel.angleDelta.y > 0, wheel.angleDelta.y);
+	}
+}

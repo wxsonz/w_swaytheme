@@ -1,0 +1,47 @@
+# nvh: the killfeed (notifications as one-line rows, newest on top), from the NVH kit.
+# colours by huewire (huewire uninstall removes these lines)
+include=/home/wxz/.config/mako/huewire
+
+# always show notifications on the laptop screen
+output=eDP-2
+
+# layout: killfeed at the top right, 34 px in and 40 px down (the bar stays above it)
+anchor=top-right
+outer-margin=40,34,0,0
+# rows 3 px apart (bottom margin only, so the gap is 3 px, not 6)
+margin=0,0,3,0
+width=340
+height=60
+padding=3,8
+border-size=1
+border-radius=0
+max-visible=4
+sort=-time
+group-by=app-name,summary
+
+# look: Archivo, the kit's display face; weight and size per line in format=
+font=Archivo 11.25
+
+# icons: small and square, the kit has no round corners
+icons=1
+max-icon-size=20
+icon-location=left
+icon-border-radius=0
+icon-path=/usr/share/icons/breeze-dark
+
+# one row: app small and dim, title heavy, body medium at 75%; text is sent as is (no uppercase in Pango)
+markup=1
+format=<span weight="heavy" font_stretch="extracondensed" alpha="60%%">%a</span>  <span weight="heavy" font_stretch="extracondensed">%s</span>  <span weight="medium" font_stretch="extracondensed" alpha="75%%">%b</span>
+
+# a click takes you to the window the popup came from, then does the app's own click action
+# (~/_dot/sway/bin/sway-notify-jump; mako only runs on sway, KDE has its own popups)
+on-button-left=exec $HOME/.local/bin/sway-notify-jump "$id"
+
+default-timeout=5000
+ignore-timeout=0
+
+[urgency=critical]
+default-timeout=0
+
+[grouped]
+format=<span weight="heavy" font_stretch="extracondensed" alpha="60%%">%a · %g</span>  <span weight="heavy" font_stretch="extracondensed">%s</span>  <span weight="medium" font_stretch="extracondensed" alpha="75%%">%b</span>

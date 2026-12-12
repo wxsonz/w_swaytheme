@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# fonts: downloads the OFL font files of the theme families that are not installed (google/fonts on GitHub)
+# into ${XDG_DATA_HOME:-$HOME/.local/share}/fonts/w_swaytheme/, then runs fc-cache there.
+# Prints "have <family>" or "got <family> (<n> files)" per family. Needs curl and fontconfig.
+set -eu
+
+dest="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/w_swaytheme"
+
+# family|URL: one line per file. URLs checked with HTTP 200 on 2026-12-12 (see specs/fonts.md).
+table='Barlow Condensed|https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-Medium.ttf
+Barlow Condensed|https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-Bold.ttf
+DotGothic16|https://raw.githubusercontent.com/google/fonts/main/ofl/dotgothic16/DotGothic16-Regular.ttf
+M PLUS Rounded 1c|https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-Medium.ttf
+M PLUS Rounded 1c|https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-Bold.ttf
+M PLUS Rounded 1c|https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-ExtraBold.ttf
+Share Tech Mono|https://raw.githubusercontent.com/google/fonts/main/ofl/sharetechmono/ShareTechMono-Regular.ttf
+Archivo|https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/Archivo%5Bwdth,wght%5D.ttf
+Archivo|https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/Archivo-Italic%5Bwdth,wght%5D.ttf
+Michroma|https://raw.githubusercontent.com/google/fonts/main/ofl/michroma/Michroma-Regular.ttf
+Hachi Maru Pop|https://raw.githubusercontent.com/google/fonts/main/ofl/hachimarupop/HachiMaruPop-Regular.ttf
+Zen Dots|https://raw.githubusercontent.com/google/fonts/main/ofl/zendots/ZenDots-Regular.ttf'
+
+families=$(printf '%s\n' "$table" | cut -d'|' -f1 | awk '!seen[$0]++')
+got_any=0
+
+while IFS= read -r fam; do
+	if fc-list : family | grep -i -q -F "$fam"; then
+		echo "have $fam"
+		continue
+	fi
+	mkdir -p "$dest"
+	n=0
+	while IFS='|' read -r f url; do
+		[ "$f" = "$fam" ] || continue
+		name=${url##*/}
+		name=${name//%5B/[}
+		name=${name//%5D/]}
+		curl -fsSL -A research-script -o "$dest/$name.part" "$url"
+		mv "$dest/$name.part" "$dest/$name"
+		n=$((n + 1))
+	done <<< "$table"
+	echo "got $fam ($n files)"
+	got_any=1
+done <<< "$families"
+
+if [ "$got_any" = 1 ]; then
+	fc-cache "$dest"
+fi

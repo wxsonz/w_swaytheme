@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+# tools/shots: photographs a theme's bar (with three windows open), its popups (calendar, audio,
+# menu), launcher, notification and lock screen in a private headless sway (its own temp HOME, XDG
+# folders and Wayland socket), never the real session or ~/.config. Fonts: <repo>/out/data/fonts
+# (XDG_DATA_HOME=<repo>/out/data tools/fonts) when it exists.
+# Usage: tools/shots <theme-folder> [<out-folder>]   (default out: <repo>/out/<theme-name>/)
+set -eu
+
+# 1. arguments, paths and the colour fixtures
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+	echo "usage: $0 <theme-folder> [<out-folder>]" >&2
+	exit 2
+fi
+repo=$(cd "$(dirname "$0")/.." && pwd)
+theme=$(cd "$1" 2>/dev/null && pwd) || { echo "shots: no such theme folder: $1" >&2; exit 2; }
+name=$(basename "$theme")
+out=${2:-$repo/out/$name}
+fixtures=$repo/tests/fixtures/huewire
+for f in bar/shell.qml fuzzel/fuzzel.ini mako/config sway/look.conf; do
+	[ -f "$theme/$f" ] || { echo "shots: $theme lacks $f" >&2; exit 2; }
+done
+for f in sway/huewire.conf mako/huewire fuzzel/huewire.ini scheme.json; do
+	[ -f "$fixtures/$f" ] || { echo "shots: colour fixture missing: $fixtures/$f" >&2; exit 2; }
+done
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+
+# 2. a private temp folder: HOME, the XDG folders, the sway socket; everything started is killed on exit
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/shots.XXXXXX")
+SWAY_PID= QS_PID= FUZZEL_PID=
+cleanup()
+{
+	local p
+	# keep Quickshell's logs next to the shots: the temp folder goes
+	for p in qs.log lock.log fuzzel.log mako.log; do
+		[ -f "$tmp/$p" ] && [ -n "${out:-}" ] && [ -d "${out:-}" ] && cp "$tmp/$p" "$out/$p" 2>/dev/null || true
+	done
+	for p in "${LOCK_PID:-}" "${QS_PID:-}" "${FUZZEL_PID:-}" ${WINS:-} "${SWAY_PID:-}"; do
+		[ -n "$p" ] && kill "$p" 2>/dev/null || true
+		[ -n "$p" ] && wait "$p" 2>/dev/null || true
+	done
+	rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+mkdir -p "$tmp/home" "$tmp/config" "$tmp/data" "$tmp/cache" "$tmp/state" "$tmp/run"
+chmod 700 "$tmp/run"
+export HOME=$tmp/home XDG_CONFIG_HOME=$tmp/config XDG_DATA_HOME=$tmp/data \
+	XDG_CACHE_HOME=$tmp/cache XDG_STATE_HOME=$tmp/state XDG_RUNTIME_DIR=$tmp/run
+unset WAYLAND_DISPLAY DISPLAY SWAYSOCK I3SOCK
+# no session bus of the real desktop: clients that want one find nothing here
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$tmp/run/no-session-bus"
+# huewire's colour files, at the paths the theme reads them from (HOME/.config, and the cache's
+# scheme.json, which shared/Palette.qml reads)
+mkdir -p "$tmp/home/.config" "$XDG_CACHE_HOME/huewire"
+cp -r "$fixtures/sway" "$fixtures/mako" "$fixtures/fuzzel" "$tmp/home/.config/"
+cp "$fixtures/scheme.json" "$XDG_CACHE_HOME/huewire/scheme.json"
+# the kit's fonts, downloaded into the repo's out/ (never the real home)
+if [ -d "$repo/out/data/fonts" ]; then
+	ln -s "$repo/out/data/fonts" "$XDG_DATA_HOME/fonts"
+fi
+
+# 3. start the headless sway with the theme's look; wait for its sockets
+printf 'output HEADLESS-1 resolution 2560x1440 scale 1\ninclude %s\n' "$theme/sway/look.conf" \
+	> "$tmp/sway.conf"
+command -v sway >/dev/null || { echo "shots: sway not found" >&2; exit 1; }
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
+	sway --unsupported-gpu -c "$tmp/sway.conf" >"$tmp/sway.log" 2>&1 &
+SWAY_PID=$!
+sock= wl=
+for i in $(seq 1 100); do
+	sock=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* 2>/dev/null | head -1 || true)
+	wl=$(cd "$XDG_RUNTIME_DIR" && ls | grep -E '^wayland-[0-9]+$' | head -1 || true)
+	[ -n "$sock" ] && [ -S "$sock" ] && [ -n "$wl" ] && break
+	sleep 0.05
+done
+if [ -z "$sock" ] || [ -z "$wl" ]; then
+	echo "shots: headless sway did not start" >&2
+	tail -n 5 "$tmp/sway.log" >&2
+	exit 1
+fi
+export SWAYSOCK=$sock WAYLAND_DISPLAY=$wl
+
+# guard: before any Wayland client starts, its socket must be inside the temp folder
+guard()
+{
+	case $XDG_RUNTIME_DIR in "$tmp"/*) ;; *)
+		echo "shots: XDG_RUNTIME_DIR is outside $tmp; aborting" >&2; exit 1 ;;
+	esac
+	[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || {
+		echo "shots: WAYLAND_DISPLAY=$WAYLAND_DISPLAY is not a socket in $XDG_RUNTIME_DIR; aborting" >&2
+		exit 1
+	}
+	case $SWAYSOCK in "$XDG_RUNTIME_DIR"/*) ;; *)
+		echo "shots: SWAYSOCK is outside $XDG_RUNTIME_DIR; aborting" >&2; exit 1 ;;
+	esac
+}
+
+# 4. three windows for the task strip: a terminal running claude (as tmux titles it) and a browser
+# on desk 1, one more on desk 2 (the grid map shows it)
+guard
+win() { foot --app-id="$1" --title="$2" sleep 120 >/dev/null 2>&1 & WINS="${WINS:-} $!"; }
+swaymsg -q workspace number 2
+win com.mitchellh.ghostty "nvim · ~/_dot/rice"
+sleep 0.4
+swaymsg -q workspace number 1
+win com.mitchellh.ghostty "claude · ~/_dot/w_swaytheme"
+sleep 0.3
+win chromium "Theme kit - Chromium"
+sleep 0.5
+
+# 5. bar.png (required): Quickshell draws the bar; wait until the top strip is not one colour
+qs -p "$theme/bar" >"$tmp/qs.log" 2>&1 &
+QS_PID=$!
+drawn=0
+for i in $(seq 1 50); do
+	grim -g '0,0 2560x24' "$tmp/strip.png" 2>/dev/null || true
+	n=$(magick "$tmp/strip.png" -format '%k' info: 2>/dev/null || echo 0)
+	if [ "${n:-0}" -gt 1 ]; then drawn=1; break; fi
+	sleep 0.1
+done
+if [ "$drawn" -ne 1 ]; then
+	echo "shots: bar.png: the bar never drew; last lines of qs:" >&2
+	tail -n 5 "$tmp/qs.log" >&2
+	exit 1
+fi
+sleep 0.6   # the strip's unfold and the focus chip's draw-in
+grim -g '0,0 2560x64' "$out/bar.png"
+echo "shots: wrote $out/bar.png"
+
+# 6. the popups, opened through the bar's IPC: each shot is the top 2560x720, then it closes
+pop() { # pop <png> <target> <open-fn> <close-fn>
+	# qs ipc call exits 0 even for a target that doesn't exist: ask what the bar offers first
+	qs -p "$theme/bar" ipc show 2>/dev/null | grep -qF "target $2" || { echo "shots: $1: the bar has no ipc $2"; return 0; }
+	qs -p "$theme/bar" ipc call "$2" "$3" >/dev/null 2>&1 || { echo "shots: $1: ipc $2 $3 failed"; return 0; }
+	sleep 0.4
+	grim -g '0,0 2560x720' "$out/$1" && echo "shots: wrote $out/$1"
+	qs -p "$theme/bar" ipc call "$2" "$4" >/dev/null 2>&1 || true
+	sleep 0.2
+}
+pop calendar.png calendar-HEADLESS-1 toggle toggle
+pop audio.png audio-HEADLESS-1 toggle toggle
+pop menu.png menu-HEADLESS-1 task close
+kill "$QS_PID" 2>/dev/null || true
+wait "$QS_PID" 2>/dev/null || true
+QS_PID=
+
+# 7. launcher.png: fuzzel with the theme's config, its huewire include pointed at the fixture copy
+launcher_try()
+{
+	fuzzel --config="$tmp/fuzzel.ini" >"$tmp/fuzzel.log" 2>&1 &
+	FUZZEL_PID=$!
+	sleep 1
+	if kill -0 "$FUZZEL_PID" 2>/dev/null && grim "$tmp/launcher.png" 2>>"$tmp/fuzzel.log"; then
+		status=0
+	else
+		status=1
+	fi
+	kill "$FUZZEL_PID" 2>/dev/null || true
+	wait "$FUZZEL_PID" 2>/dev/null || true
+	FUZZEL_PID=
+	return $status
+}
+guard
+sed "s|^include=.*|include=$tmp/home/.config/fuzzel/huewire.ini|" \
+	"$theme/fuzzel/fuzzel.ini" > "$tmp/fuzzel.ini"
+launcher=left-out
+for try in 1 2; do
+	if launcher_try; then
+		cp "$tmp/launcher.png" "$out/launcher.png"
+		launcher=ok
+		break
+	fi
+	reason=$(tail -n 2 "$tmp/fuzzel.log" 2>/dev/null | tr '\n' ' ' || true)
+	echo "shots: launcher.png try $try failed: $reason" >&2
+done
+[ "$launcher" = ok ] && echo "shots: wrote $out/launcher.png" \
+	|| echo "shots: launcher.png left out (two tries failed)"
+
+# 8. notification.png: mako on a private bus, with its output= line removed (no eDP-2 here)
+notify_try()
+{
+	export SHOTS_MAKO=$tmp/mako.conf SHOTS_OUT=$tmp/notification.png SHOTS_LOG=$tmp/mako.log
+	dbus-run-session -- sh -c '
+		mako -c "$SHOTS_MAKO" >"$SHOTS_LOG" 2>&1 &
+		mpid=$!
+		sleep 0.5
+		notify-send -a test "Summary text" "Body text"
+		sleep 1
+		rc=1
+		if kill -0 "$mpid" 2>/dev/null && grim "$SHOTS_OUT"; then rc=0; fi
+		kill "$mpid" 2>/dev/null || true
+		wait "$mpid" 2>/dev/null || true
+		exit $rc
+	'
+}
+guard
+sed -e "s|^include=.*|include=$tmp/home/.config/mako/huewire|" -e '/^output=/d' \
+	"$theme/mako/config" > "$tmp/mako.conf"
+notification=left-out
+for try in 1 2; do
+	if notify_try; then
+		cp "$tmp/notification.png" "$out/notification.png"
+		notification=ok
+		break
+	fi
+	reason=$(tail -n 2 "$tmp/mako.log" 2>/dev/null | tr '\n' ' ' || true)
+	echo "shots: notification.png try $try failed: $reason" >&2
+done
+[ "$notification" = ok ] && echo "shots: wrote $out/notification.png" \
+	|| echo "shots: notification.png left out (two tries failed)"
+
+# 9. lock.png, last (a locked session takes the screen): the theme's lock on the screen, once it says
+# "secure". A lock with its own shaders (simple's ice) gets them baked here, and a screenshot of the
+# screen under it, as bin/sway-lock gives them.
+lock=left-out
+if [ -f "$theme/lock/shell.qml" ]; then
+	guard
+	mkdir -p "$tmp/shaders" "$tmp/lockrun"
+	for f in "$theme"/lock/*.frag; do
+		[ -e "$f" ] || continue
+		/usr/lib/qt6/bin/qsb --qt6 -o "$tmp/shaders/$(basename "$f").qsb" "$f" >/dev/null 2>&1 || true
+	done
+	grim -t ppm "$tmp/lockrun/HEADLESS-1.ppm" 2>/dev/null || true
+	SWAY_LOCK_RUN=$tmp/lockrun SWAY_LOCK_SHADERS=$tmp/shaders \
+		qs -p "$theme/lock/shell.qml" >"$tmp/lock.log" 2>&1 &
+	LOCK_PID=$!
+	for i in $(seq 1 60); do
+		grep -q "sway-lock: secure" "$tmp/lock.log" 2>/dev/null && break
+		sleep 0.1
+	done
+	if grep -q "sway-lock: secure" "$tmp/lock.log"; then
+		sleep 1.2   # the face's own entrance
+		grim "$out/lock.png" && lock=ok && echo "shots: wrote $out/lock.png"
+	else
+		echo "shots: lock.png left out: the lock never said secure; last lines:" >&2
+		tail -n 5 "$tmp/lock.log" >&2
+	fi
+fi
+
+echo "shots: done ($out): bar $([ "$drawn" -eq 1 ] && echo ok), launcher $launcher, notification $notification, lock $lock"

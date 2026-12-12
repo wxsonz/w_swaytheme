@@ -17,8 +17,11 @@ building a part of it, and take sizes, type and motion from its CSS, not from me
   sway (WLR_BACKENDS=headless; see ~/_dot/sway_gridview/tests/gui for how).
 - ~/_dot/sway is another project. Read it, never edit it from here.
 - Colours come from huewire, never from a theme (decisions/002).
-- Idle costs nothing: no timers, no animation while nothing changes; no blur. The laptop
-  runs at 240 Hz and must not drop frames during a switch.
+- Idle costs nothing: no timers, no animation while nothing changes; no blur. The one tick
+  allowed is the clock's, once a minute (`SystemClock` with `precision: SystemClock.Minutes`,
+  as simple's bar does). A blink runs only while its thing lasts (recording, an urgent
+  window), as a stepped `Timer`, never an endless animation. The laptop runs at 240 Hz
+  and must not drop frames during a switch.
 - QML: tabs, as in ~/_dot/sway/bar. Every file starts with 1–3 lines saying what it does.
 
 ## Workers
