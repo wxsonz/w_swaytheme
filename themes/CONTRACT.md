@@ -14,7 +14,8 @@ Every theme has every part below, at these paths (the switcher, phase 2, links t
 | about | `README.md` | - | people: what it is, its source, its colours' roles |
 | bar | `bar/shell.qml` + its QML | ~/_dot/sway/bar (`qs -n -d -p`) | Quickshell |
 | lock | `lock/shell.qml` (+ its shaders) | ~/_dot/sway/lock, run by `sway-lock` | Quickshell |
-| notifications | `mako/config` | ~/.config/mako/config | mako |
+| notifications | `host/shell.qml` + `Feed.qml`, `Alert.qml` | mako (retired) | the session host, Quickshell (decisions/005) |
+| (retired) | `mako/config` | ~/.config/mako/config | nothing since decisions/005; kept for going back to mako |
 | launcher | `fuzzel/fuzzel.ini` | ~/.config/fuzzel/fuzzel.ini | fuzzel |
 | window look | `sway/look.conf` | lines of ~/_dot/sway/config | sway (`include`) |
 | card | `about.json` | - | the theme panel, through `swaytheme info` |

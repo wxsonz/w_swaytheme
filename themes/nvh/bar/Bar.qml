@@ -104,7 +104,7 @@ PanelWindow {
 		Loader {
 			anchors.fill: parent
 			active: part.does !== ""
-			sourceComponent: Hit { bar: bar; does: part.does }
+			sourceComponent: Hit { owner: bar; does: part.does }
 		}
 	}
 	// ten 3 × 10 px pips (kit l.643): on ones in fg, low ones in the signal
@@ -125,7 +125,7 @@ PanelWindow {
 	}
 
 	// right click on the bare bar: the bar's menu
-	Hit { bar: bar; does: "bar" }
+	Hit { owner: bar; does: "bar" }
 	Rectangle { y: bar.h; width: parent.width; height: 1; color: bar.live ? Style.sig : Style.line }
 
 	// 2. left: desk block, ON AIR, map and counts, the task strip
@@ -161,7 +161,7 @@ PanelWindow {
 					text: bar.desk.inGrid ? String(bar.desk.deskNum).padStart(2, "0") : bar.desk.deskName
 				}
 			}
-			Hit { bar: bar; does: "map" }
+			Hit { owner: bar; does: "map" }
 		}
 		// ON AIR: live only (kit l.642, l.974)
 		Part {
@@ -346,7 +346,7 @@ PanelWindow {
 							}
 						}
 						Rule {}
-						Hit { bar: bar; does: cell.task ? "task" : "group"; task: cell.task; group: cell.modelData.group ?? null }
+						Hit { owner: bar; does: cell.task ? "task" : "group"; task: cell.task; group: cell.modelData.group ?? null }
 					}
 				}
 			}
@@ -404,7 +404,7 @@ PanelWindow {
 			}
 		}
 		// over the three parts: the calendar
-		Hit { bar: bar; does: "clock" }
+		Hit { owner: bar; does: "clock" }
 	}
 
 	// 5. right: REC, volume, battery, the tray (kit l.638-644)
@@ -488,7 +488,7 @@ PanelWindow {
 				Cond { height: bar.h; text: "kit"; color: kit.open ? Style.ink : bar.ink }
 			}
 			Rule { visible: !kit.open }
-			Hit { id: kitHit; bar: bar; does: "themes" }
+			Hit { id: kitHit; owner: bar; does: "themes" }
 		}
 		// the tray: icons in grey, the kit's 14 px squares (kit l.644)
 		Part {
@@ -514,7 +514,7 @@ PanelWindow {
 						source: icon
 						saturation: -1
 					}
-					Hit { bar: bar; does: "tray"; item: slot.modelData; anchors.margins: -2 }
+					Hit { owner: bar; does: "tray"; item: slot.modelData; anchors.margins: -2 }
 				}
 			}
 		}

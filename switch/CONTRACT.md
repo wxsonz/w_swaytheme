@@ -20,7 +20,8 @@ closes the theme panel (decisions/004) and tells it what themes there are.
   2. flips the link atomically: a new link under a temp name in the same folder, then
      `mv -T` over the old one; nothing else is left in the folder
   3. effect `swaymsg reload` (sway re-reads look.conf; its exec_always starts the bar again)
-  4. effect `makoctl reload`
+  4. the session host (decisions/005): effect `qs -p <link>/host ipc call host reload`, quiet;
+     if that fails (no host runs), effect `qs -n -d -p <link>/host`
   5. effect `tmux source-file ~/.tmux.conf` (it sources the theme's tmux/look.conf), quiet,
      failure ignored (no tmux server is normal)
   6. effect `gdbus call --session --dest com.mitchellh.ghostty --object-path
@@ -59,7 +60,7 @@ closes the theme panel (decisions/004) and tells it what themes there are.
 | the bar's themes button, the bar menu's "themes", the launcher's Themes entry | `~/.local/bin/swaytheme panel` (`make install`) |
 | sway-lock (~/_dot/sway/bin) | `qs -p ~/.config/w_swaytheme/current/lock/shell.qml` (its `*.frag` baked first), else its own ice |
 | sway-rec, Meta+A | `qs -p ~/.config/w_swaytheme/current/bar ipc call ...` |
-| mako | its default `~/.config/mako/config`, a link to `current/mako/config` |
+| the session host (notifications) | `exec qs -n -d -p ~/.config/w_swaytheme/current/host` in sway's config, and D-Bus activation (`make install`'s service file); mako no longer runs (decisions/005) |
 | tmux (~/_dot/tmux/tmux.conf) | `source-file -q "$HOME/.config/w_swaytheme/current/tmux/look.conf"`, after status.conf and drawer.conf |
 | Ghostty (~/.config/ghostty/config) | `config-file = ?~/.config/w_swaytheme/current/ghostty/config`, after huewire's |
 | fuzzel (and every script that runs it) | its default `~/.config/fuzzel/fuzzel.ini`, a link to `current/fuzzel/fuzzel.ini` |
@@ -67,19 +68,22 @@ closes the theme panel (decisions/004) and tells it what themes there are.
 ## Behaviours (one test each, tests/switch.sh)
 - **B1** `list` prints each theme folder, sorted, one per line.
 - **B2** `set <complete theme>` with no current link: the link points at the theme's absolute
-  path; the effects file holds exactly `swaymsg reload`, `makoctl reload`; exit 0.
+  path; the effects file holds exactly `swaymsg reload`, `qs -p <link>/host ipc call host
+  reload`, then the tmux and Ghostty reloads; exit 0.
 - **B3** `set` again to another theme: effects are `qs kill -p <link>/bar`, `swaymsg reload`,
-  `makoctl reload`, in that order; only `current` is left in the link's folder.
+  the host's reload, the terminal's, in that order; only `current` is left in the link's folder.
 - **B4** `set <unknown>`: exit 3, the message on stderr, link and effects file unchanged.
 - **B5** `set <theme missing lock/shell.qml>`: exit 4, `missing lock/shell.qml` on stderr,
   link and effects file unchanged.
 - **B6** `current` after B2 prints the name; with no link it exits 3.
 - **B7** with a real effect failing (`SWAYTHEME_EFFECTS` unset, `PATH` stubs for `qs`,
-  `swaymsg`, `makoctl`, the `swaymsg` one exiting 1): exit 6, the link is flipped, the
-  `makoctl` stub still ran.
+  `swaymsg`, `tmux`, `gdbus`, the `swaymsg` one exiting 1): exit 6, the link is flipped, the
+  later effects still ran.
 
 - **B8** a second `set` where the `qs kill` stub exits 1 (no bar running): exit 0, nothing
   on stderr.
+- **B14** `set` where the host's IPC reload fails (no host runs): `qs -n -d -p <link>/host`
+  starts it; exit 0.
 - **B9** `panel` with a `qs` stub whose `kill` exits 1 (no panel running): a kill per theme with a
   panel, then `qs -n -d -p <real folder>/panel` with `SWAYTHEME` and `SWAYTHEME_BAR` set; exit 0.
 - **B10** `panel` with the `kill` stub exiting 0 (one was running): no start; the bar is told

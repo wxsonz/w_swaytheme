@@ -30,7 +30,7 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 # this run's shots only: last run's files (a popup this bar doesn't offer) would pass for new ones
 for f in bar desk screen base calendar audio menu panel panel-pick panel-busy panel-switched terminal \
-	terminal-drawer launcher \
+	terminal-drawer launcher notification-alert \
 	notification lock; do
 	rm -f "$out/$f.png"
 done
@@ -329,11 +329,75 @@ notify_try()
 		exit $rc
 	'
 }
+# a theme with a session host (decisions/005): the host on a private bus, as on the laptop (from the
+# link); three apps, one twice (grouped), then a critical one (the alert). Its state over IPC.
+host_try()
+{
+	export SHOTS_HOST=$link/host SHOTS_OUT=$tmp SHOTS_LOG=$tmp/host.log SHOTS_LINK=$link \
+		SHOTS_BACK=$(readlink -f "$link") SHOTS_THEMES="$(for d in "$repo"/themes/*/; do [ -f "${d}host/shell.qml" ] && readlink -f "$d"; done)"
+	dbus-run-session -- sh -c '
+		qs -p "$SHOTS_HOST" >"$SHOTS_LOG" 2>&1 &
+		hpid=$!
+		for i in $(seq 1 50); do
+			busctl --user status org.freedesktop.Notifications >/dev/null 2>&1 && break
+			sleep 0.1
+		done
+		notify-send -a pacman "12 updates" "linux 7.3.8, mesa 26.1"
+		sleep 0.3
+		notify-send -a grim "Screenshot saved" "~/Pictures/shot_06.png"
+		sleep 0.3
+		notify-send -a claude "Needs input" "w_swaytheme: approve the cutover?"
+		sleep 0.3
+		notify-send -a claude "Needs input" "w_swaytheme: still waiting"
+		sleep 1
+		rc=1
+		kill -0 "$hpid" 2>/dev/null && grim "$SHOTS_OUT/notification.png" && rc=0
+		for i in 1 2 3 4 5 6 7 8 9 10; do
+			qs ipc --pid "$hpid" call host state > "$SHOTS_OUT/notification.state" 2>"$SHOTS_OUT/notification.state.err"
+			grep -q "^[0-9]" "$SHOTS_OUT/notification.state" && break
+			sleep 0.2
+		done
+		notify-send -u critical -a battery "Battery low" "5% left"
+		sleep 0.8
+		grim "$SHOTS_OUT/notification-alert.png"
+		# a theme switch: the link through every theme, the host told to reload each time; its
+		# faces must load each time (no "not a type", no failed load), then back to this theme
+		for t in $SHOTS_THEMES; do
+			ln -sfn "$t" "$SHOTS_LINK"
+			qs ipc --pid "$hpid" call host reload >/dev/null 2>&1
+			sleep 0.6
+			notify-send -a switch "Now $(basename "$t")"
+			sleep 0.3
+		done
+		ln -sfn "$SHOTS_BACK" "$SHOTS_LINK"
+		qs ipc --pid "$hpid" call host reload >/dev/null 2>&1
+		sleep 0.4
+		kill "$hpid" 2>/dev/null || true
+		wait "$hpid" 2>/dev/null || true
+		exit $rc
+	'
+}
 guard
 sed -e "s|^include=.*|include=$tmp/home/.config/mako/huewire|" -e '/^output=/d' \
 	"$theme/mako/config" > "$tmp/mako.conf"
 notification=left-out
+if [ -f "$theme/host/shell.qml" ]; then
+	if host_try; then
+		cp "$tmp/notification.png" "$out/notification.png"
+		cp "$tmp/notification-alert.png" "$out/notification-alert.png" 2>/dev/null || true
+		cp "$tmp/host.log" "$out/host.log" 2>/dev/null || true
+		notification="ok ($(cat "$tmp/notification.state" 2>/dev/null))"
+		# the switch through every theme: any face that failed to load is in the log
+		if grep -qiE "is not a type|unavailable|failed to load|cannot (read|assign)" "$tmp/host.log"; then
+			notification="switch-failed (see $out/host.log)"
+		fi
+	else
+		cp "$tmp/host.log" "$out/host.log" 2>/dev/null || true
+		echo "shots: notification.png: the host did not show; its log: $out/host.log" >&2
+	fi
+fi
 for try in 1 2; do
+	[ "$notification" = left-out ] && [ ! -f "$theme/host/shell.qml" ] || break
 	if notify_try; then
 		cp "$tmp/notification.png" "$out/notification.png"
 		notification=ok
@@ -342,7 +406,7 @@ for try in 1 2; do
 	reason=$(tail -n 2 "$tmp/mako.log" 2>/dev/null | tr '\n' ' ' || true)
 	echo "shots: notification.png try $try failed: $reason" >&2
 done
-[ "$notification" = ok ] && echo "shots: wrote $out/notification.png" \
+[ "${notification%% *}" = ok ] && echo "shots: wrote $out/notification.png" \
 	|| echo "shots: notification.png left out (two tries failed)"
 
 # 8b. terminal.png and terminal-drawer.png: tmux in the theme's look (its tmux/look.conf, through

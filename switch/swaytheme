@@ -140,11 +140,12 @@ cmd_set() { # cmd_set <name>: check the theme, flip the link, reload what runs
 	new=$cfg/.current.$$
 	ln -s "$dir" "$new"
 	mv -T "$new" "$link" || { rm -f "$new"; exit 1; }
-	# 6. reload: sway re-reads look.conf and its exec_always starts the bar, then mako; then the
-	# terminal: tmux re-reads its config (which sources the theme's tmux/look.conf) and Ghostty its
-	# own (which includes ghostty/config). Those two fail when no tmux or Ghostty runs: normal.
+	# 6. reload: sway re-reads look.conf and its exec_always starts the bar; the session host
+	# (decisions/005) reloads in the new look, or starts if none runs; then the terminal: tmux
+	# re-reads its config (which sources the theme's tmux/look.conf) and Ghostty its own (which
+	# includes ghostty/config). Those two fail when no tmux or Ghostty runs: normal.
 	effect swaymsg reload || failed=1
-	effect makoctl reload || failed=1
+	effect -q qs -p "$link/host" ipc call host reload || effect qs -n -d -p "$link/host" || failed=1
 	effect -q tmux source-file "$HOME/.tmux.conf" || true
 	effect -q gdbus call --session --dest com.mitchellh.ghostty --object-path /com/mitchellh/ghostty \
 		--method org.gtk.Actions.Activate reload-config '[]' '{}' || true

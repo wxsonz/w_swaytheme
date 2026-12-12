@@ -1,0 +1,5 @@
+# The session host (decisions/005) as the notification server D-Bus starts on demand: it comes
+# before mako's file in the search path (~/.local/share first), so mako is never started.
+[D-BUS Service]
+Name=org.freedesktop.Notifications
+Exec=/usr/bin/qs -n -d -p @CONFIG@/w_swaytheme/current/host

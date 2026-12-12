@@ -43,6 +43,10 @@ The panel is one of its own menus, with a picture of the picked theme.
   Ghostty's type and cursor) and `about.json` (the panel's card). [themes/CONTRACT.md](themes/CONTRACT.md) lists the parts.
 - `swaytheme set <name>` points `~/.config/w_swaytheme/current` at the theme, then has sway,
   the bar and mako reload. Every program reads its theme through that link.
+- Notifications come from a session host (`themes/<name>/host/`, decisions/005): one
+  Quickshell process for the session that draws them in the theme's look (NVH's killfeed and
+  wall, w-98's toasts and alert tape, Neo-Y2K's mail bubbles, simple's mako-like cards) and
+  keeps them on screen across a theme switch. A click jumps to the window it came from.
 - `swaytheme panel` opens the current theme's panel: arrows or 1-9 to pick, Enter to switch,
   Esc to close. After a switch the panel reopens in the new look.
 - `shared/` holds what the themes share: the bar's data and every click, the popups, the

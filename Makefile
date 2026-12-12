@@ -20,16 +20,21 @@ shots:
 previews:
 	@for t in themes/*/; do SHOTS_COLOURS=live SHOTS_PREVIEW=1 tools/shots "$$t" || exit 1; done
 
-# make install: puts swaytheme on PATH (a link, so it still finds this repo) and the launcher's
-# "Themes" entry, which opens the theme panel. Writes PREFIX (~/.local), nothing in ~/.config.
+# make install: puts swaytheme on PATH (a link, so it still finds this repo), the launcher's
+# "Themes" entry (it opens the theme panel), and the D-Bus file that makes the session host the
+# notification server (decisions/005). Writes PREFIX (~/.local), nothing in ~/.config.
 PREFIX ?= $(HOME)/.local
+CONFIG ?= $(or $(XDG_CONFIG_HOME),$(HOME)/.config)
 
 install:
-	mkdir -p $(PREFIX)/bin $(PREFIX)/share/applications
+	mkdir -p $(PREFIX)/bin $(PREFIX)/share/applications $(PREFIX)/share/dbus-1/services
 	ln -sfn $(CURDIR)/switch/swaytheme $(PREFIX)/bin/swaytheme
 	sed 's|@BIN@|$(PREFIX)/bin|' share/swaytheme.desktop.in > $(PREFIX)/share/applications/swaytheme.desktop
+	sed 's|@CONFIG@|$(CONFIG)|' share/org.freedesktop.Notifications.service.in \
+		> $(PREFIX)/share/dbus-1/services/org.freedesktop.Notifications.service
 
 uninstall:
-	rm -f $(PREFIX)/bin/swaytheme $(PREFIX)/share/applications/swaytheme.desktop
+	rm -f $(PREFIX)/bin/swaytheme $(PREFIX)/share/applications/swaytheme.desktop \
+		$(PREFIX)/share/dbus-1/services/org.freedesktop.Notifications.service
 
 .PHONY: check shots previews install uninstall

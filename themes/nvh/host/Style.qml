@@ -1,0 +1,1 @@
+../bar/Style.qml

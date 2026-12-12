@@ -18,19 +18,21 @@ for d in "$themes"/*/; do
 		echo "${d%/}: lock/Style.qml must be a link to ../bar/Style.qml"; fail=1
 	fi
 done
-# a theme panel (any theme that has one): panel/shared is the repo's shared/; panel/Style.qml is a
-# link to ../bar/Style.qml when the theme has one, else a file of its own
+# a theme panel and a session host (any theme that has them): <part>/shared is the repo's shared/;
+# <part>/Style.qml is a link to ../bar/Style.qml when the theme has one, else a file of its own
 for d in "$themes"/*/; do
-	[ -d "${d}panel" ] || continue
-	if [ ! -L "${d}panel/shared" ] || [ "$(cd "${d}panel/shared" 2>/dev/null && pwd -P)" != "$shared" ]; then
-		echo "${d%/}: panel/shared must be a link to the repo's shared/"; fail=1
-	fi
-	if [ -f "${d}bar/Style.qml" ]; then
-		if [ ! -L "${d}panel/Style.qml" ] || [ "$(readlink "${d}panel/Style.qml")" != "../bar/Style.qml" ]; then
-			echo "${d%/}: panel/Style.qml must be a link to ../bar/Style.qml"; fail=1
+	for part in panel host; do
+		[ -d "${d}$part" ] || continue
+		if [ ! -L "${d}$part/shared" ] || [ "$(cd "${d}$part/shared" 2>/dev/null && pwd -P)" != "$shared" ]; then
+			echo "${d%/}: $part/shared must be a link to the repo's shared/"; fail=1
 		fi
-	elif [ ! -f "${d}panel/Style.qml" ] || [ -L "${d}panel/Style.qml" ]; then
-		echo "${d%/}: panel/Style.qml must be a file (StyleBase {}): the theme has no bar/Style.qml"; fail=1
-	fi
+		if [ -f "${d}bar/Style.qml" ]; then
+			if [ ! -L "${d}$part/Style.qml" ] || [ "$(readlink "${d}$part/Style.qml")" != "../bar/Style.qml" ]; then
+				echo "${d%/}: $part/Style.qml must be a link to ../bar/Style.qml"; fail=1
+			fi
+		elif [ ! -f "${d}$part/Style.qml" ] || [ -L "${d}$part/Style.qml" ]; then
+			echo "${d%/}: $part/Style.qml must be a file (StyleBase {}): the theme has no bar/Style.qml"; fail=1
+		fi
+	done
 done
 exit $fail

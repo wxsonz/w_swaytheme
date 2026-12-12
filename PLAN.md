@@ -93,6 +93,11 @@ files are kept in ~/.local/state/w_swaytheme/pre-cutover with a restore.sh (~/_d
    contents are still drawer.sh's for every theme (only its frame and title follow the theme).
 9. **Notifications and the launcher in Quickshell**, replacing mako and fuzzel's launcher, so the
    kit's killfeed, alert tape and mail bubble can be drawn (specs/qs-notifications.md).
+   Notifications done and live 2026-12-13 (decisions/005): one session host, `themes/<t>/host/`,
+   on shared/HostShell.qml; NVH's killfeed, ticket and wall by the lead, w-98's toasts and tape,
+   Neo-Y2K's mail bubbles and alert pill, simple's mako copy by Haiku workers (specs/host.md).
+   mako is retired; D-Bus starts the host. Next: the launcher, designed in the kit (w-98
+   "Launch 起", NVH "10 Lineup"; Neo-Y2K's 検索 window was already there), for the owner's review.
 Not now: SwayFX for window frames (the owner, 2026-12-12). Long term: the owner's own desktop.
 
 ## How the work runs

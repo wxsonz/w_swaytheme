@@ -17,12 +17,14 @@ make_repo() { # make_repo <dir>: swaytheme, theme_parts, and fixture themes alph
 	cp "$root/switch/swaytheme" "$r/switch/"
 	cp "$root/tools/check/theme_parts" "$r/tools/check/"
 	for t in alpha beta broken; do
-		mkdir -p "$r/themes/$t/bar" "$r/themes/$t/lock" "$r/themes/$t/panel" "$r/themes/$t/mako" "$r/themes/$t/tmux" "$r/themes/$t/ghostty" \
+		mkdir -p "$r/themes/$t/bar" "$r/themes/$t/lock" "$r/themes/$t/panel" "$r/themes/$t/host" "$r/themes/$t/mako" "$r/themes/$t/tmux" "$r/themes/$t/ghostty" \
 			"$r/themes/$t/fuzzel" "$r/themes/$t/sway"
 		echo "$t: a fixture theme." > "$r/themes/$t/README.md"
 		echo "// $t bar" > "$r/themes/$t/bar/shell.qml"
 		echo "// $t lock" > "$r/themes/$t/lock/shell.qml"
 		echo "// $t panel" > "$r/themes/$t/panel/shell.qml"
+		echo "// $t host" > "$r/themes/$t/host/shell.qml"
+		echo "singleton Style 1.0 Style.qml" > "$r/themes/$t/host/qmldir"
 		echo "$t mako" > "$r/themes/$t/mako/config"
 		echo "$t fuzzel" > "$r/themes/$t/fuzzel/fuzzel.ini"
 		echo "# $t look" > "$r/themes/$t/sway/look.conf"
@@ -33,7 +35,7 @@ make_repo() { # make_repo <dir>: swaytheme, theme_parts, and fixture themes alph
 	rm "$r/themes/broken/lock/shell.qml"
 }
 
-# the terminal's reloads after makoctl (tmux re-reads ~/.tmux.conf, Ghostty its config), as logged
+# the terminal's reloads after the host's (tmux re-reads ~/.tmux.conf, Ghostty its config), as logged
 term_eff() { printf 'tmux source-file %s/.tmux.conf\ngdbus call --session --dest com.mitchellh.ghostty --object-path /com/mitchellh/ghostty --method org.gtk.Actions.Activate reload-config [] {}' "$D/home"; }
 
 new_test() { # new_test <name>: sets D to a fresh test folder: repo, home, runtime dir, effects file
@@ -81,9 +83,9 @@ sw set alpha
 want_link=$(readlink -f "$D/repo/themes/alpha")
 got_link=$(readlink "$link" || true)
 eff=$(cat "$D/effects")
-n="B2 set with no current link points it at the theme and logs swaymsg reload, makoctl reload"
+n="B2 set with no current link points it at the theme and logs swaymsg reload, the host's reload, the terminal's"
 if [ "$rc" -eq 0 ] && [ "$got_link" = "$want_link" ] &&
-	[ "$eff" = "$(printf 'swaymsg reload\nmakoctl reload\n%s' "$(term_eff)")" ]; then ok "$n"
+	[ "$eff" = "$(printf 'swaymsg reload\nqs -p %s/host ipc call host reload\n%s' "$link" "$(term_eff)")" ]; then ok "$n"
 else failed "$n" "exit $rc, link [$got_link] want [$want_link], effects [$eff]"; fi
 
 # B3
@@ -95,8 +97,8 @@ got_link=$(readlink "$link" || true)
 want_link=$(readlink -f "$D/repo/themes/beta")
 eff=$(cat "$D/effects")
 folder=$(ls -A "$D/home/.config/w_swaytheme")
-want_eff=$(printf 'qs kill -p %s/bar\nswaymsg reload\nmakoctl reload\n%s' "$link" "$(term_eff)")
-n="B3 set again logs qs kill, swaymsg reload, makoctl reload in order; only current is left"
+want_eff=$(printf 'qs kill -p %s/bar\nswaymsg reload\nqs -p %s/host ipc call host reload\n%s' "$link" "$link" "$(term_eff)")
+n="B3 set again logs qs kill, swaymsg reload, the host's reload in order; only current is left"
 if [ "$rc" -eq 0 ] && [ "$got_link" = "$want_link" ] && [ "$eff" = "$want_eff" ] &&
 	[ "$folder" = current ]; then ok "$n"
 else failed "$n" "exit $rc, link [$got_link], effects [$eff], folder [$folder]"; fi
@@ -161,7 +163,7 @@ if [ "$r1" -eq 3 ] && [ "$e1" = "swaytheme: no current theme" ] && [ "$r2" -eq 0
 	[ "$o2" = alpha ]; then ok "$n"
 else failed "$n" "no link: exit $r1, stderr [$e1]; after set: exit $r2, output [$o2]"; fi
 
-# B7: real stub commands in PATH, no effects file; swaymsg fails, makoctl must still run
+# B7: real stub commands in PATH, no effects file; swaymsg fails, the later effects must still run
 new_test B7
 mkdir -p "$D/bin"
 printf '#!/bin/sh\necho "qs $*" >> "%s"\n' "$D/stublog" > "$D/bin/qs"
@@ -182,14 +184,14 @@ want_link=$(readlink -f "$D/repo/themes/alpha")
 n="B7 a failing effect exits 6, still links the theme, and the later effects still run"
 if [ "$rc" -eq 6 ] && printf '%s\n' "$err" | grep -qF "swaytheme: swaymsg reload failed" &&
 	[ "$got_link" = "$want_link" ] &&
-	[ "$stublog" = "$(printf 'swaymsg reload\nmakoctl reload\ntmux source-file %s/.tmux.conf\ngdbus call' "$D/home")" ]; then
+	[ "$stublog" = "$(printf 'swaymsg reload\nqs -p %s/host ipc call host reload\ntmux source-file %s/.tmux.conf\ngdbus call' "$link" "$D/home")" ]; then
 	ok "$n"
 else failed "$n" "exit $rc, stderr [$err], link [$got_link], stubs [$stublog]"; fi
 
 # B8: a second set with every stub working except qs kill (no bar running): exit 0
 new_test B8
 mkdir -p "$D/bin"
-printf '#!/bin/sh\necho "qs $*" >> "%s"\nexit 1\n' "$D/stublog" > "$D/bin/qs"
+printf '#!/bin/sh\necho "qs $*" >> "%s"\n[ "$1" = kill ] && exit 1\nexit 0\n' "$D/stublog" > "$D/bin/qs"
 printf '#!/bin/sh\necho "swaymsg $*" >> "%s"\n' "$D/stublog" > "$D/bin/swaymsg"
 printf '#!/bin/sh\necho "makoctl $*" >> "%s"\n' "$D/stublog" > "$D/bin/makoctl"
 printf '#!/bin/sh\necho "tmux $*" >> "%s"\n' "$D/stublog" > "$D/bin/tmux"
@@ -303,6 +305,23 @@ assert d["themes"][0]["about"]["name"] == "Alpha \"A\"" and d["themes"][1]["abou
 assert d["themes"][0]["dir"].endswith("/repo/themes/alpha")' &&
 	[ "$(printf '%s' "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["current"])')" = alpha ]; then ok "$n"
 else failed "$n" "exit $r1/$rc, output [$o1] [$out]"; fi
+
+# B14: set with no host running (its IPC reload fails): the host is started from the link
+new_test B14
+mkdir -p "$D/bin"
+printf '#!/bin/sh\necho "qs $*" >> "%s"\n[ "$3" = ipc ] && exit 1\nexit 0\n' "$D/stublog" > "$D/bin/qs"
+for c in swaymsg tmux gdbus; do printf '#!/bin/sh\n' > "$D/bin/$c"; chmod +x "$D/bin/$c"; done
+chmod +x "$D/bin/qs"
+oldpath=$PATH
+PATH=$D/bin:$PATH
+EFF_UNSET=1
+sw set alpha
+EFF_UNSET=0
+PATH=$oldpath
+n="B14 set with no host running starts it from the link: exit 0"
+if [ "$rc" -eq 0 ] && grep -qxF "qs -p $link/host ipc call host reload" "$D/stublog" &&
+	grep -qxF "qs -n -d -p $link/host" "$D/stublog"; then ok "$n"
+else failed "$n" "exit $rc, stderr [$err], stubs [$(cat "$D/stublog")]"; fi
 
 if [ "$fails" -eq 0 ]; then echo "switch tests: all passed"; exit 0; fi
 echo "switch tests: $fails failed"

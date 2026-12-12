@@ -81,12 +81,12 @@ PanelWindow {
 		Loader {
 			anchors.fill: parent
 			active: seg.does !== ""
-			sourceComponent: Hit { bar: bar; does: seg.does }
+			sourceComponent: Hit { owner: bar; does: seg.does }
 		}
 	}
 
 	// right click on the bare bar: the bar's menu
-	Hit { bar: bar; does: "bar" }
+	Hit { owner: bar; does: "bar" }
 	Rectangle { y: bar.h; width: parent.width; height: 1; color: Style.hair }
 
 	// 1. left: the desk block and its map, the divider, the task strip
@@ -205,7 +205,7 @@ PanelWindow {
 								color: Style.ink
 							}
 						}
-						Hit { bar: bar; does: cell.task ? "task" : "group"; task: cell.task; group: cell.group }
+						Hit { owner: bar; does: cell.task ? "task" : "group"; task: cell.task; group: cell.group }
 
 						// a window: a raised button, 18 px tall with 2 px margins (kit .task, l.88)
 						Item {
@@ -308,7 +308,7 @@ PanelWindow {
 			Telop { height: bar.h; text: Qt.formatDateTime(clock.date, "HH:mm") }
 			Tele { height: bar.h; text: Qt.formatDateTime(clock.date, "ddd dd MMM yyyy").toUpperCase() }
 		}
-		Hit { bar: bar; does: "clock" }
+		Hit { owner: bar; does: "clock" }
 	}
 
 	// 4. right: REC, volume, battery, the tray (kit l.101-102). One blink for the REC dot and the
@@ -385,7 +385,7 @@ PanelWindow {
 					font { family: Style.font; pixelSize: 16 }
 				}
 			}
-			Hit { id: themesHit; bar: bar; does: "themes" }
+			Hit { id: themesHit; owner: bar; does: "themes" }
 		}
 		// the tray: each item a 16 x 16 plate2 box with its icon, a click is its Hit (kit l.102)
 		Seg {
@@ -408,7 +408,7 @@ PanelWindow {
 							source: slot.modelData.icon
 						}
 					}
-					Hit { bar: bar; does: "tray"; item: slot.modelData }
+					Hit { owner: bar; does: "tray"; item: slot.modelData }
 				}
 			}
 		}

@@ -51,7 +51,7 @@ PanelWindow {
 	}
 
 	// the bar's own look: chrome gradient (kit l.217-218), a white top edge, the chrome bottom edge
-	Hit { bar: bar; does: "bar" }
+	Hit { owner: bar; does: "bar" }
 	Rectangle {
 		anchors.fill: parent
 		gradient: Gradient {
@@ -123,7 +123,7 @@ PanelWindow {
 					}
 				}
 			}
-			Hit { bar: bar; does: "map" }
+			Hit { owner: bar; does: "map" }
 		}
 
 		// 2. the window strip: per app its icon (or code), then a pill per window. On a desktop switch it
@@ -340,7 +340,7 @@ PanelWindow {
 								font { family: Style.round; weight: Font.ExtraBold; pixelSize: 10 }
 							}
 						}
-						Hit { bar: bar; does: cell.task ? "task" : "group"; task: cell.task; group: cell.modelData.group ?? null }
+						Hit { owner: bar; does: cell.task ? "task" : "group"; task: cell.task; group: cell.modelData.group ?? null }
 					}
 				}
 			}
@@ -387,7 +387,7 @@ PanelWindow {
 				font { family: Style.dot; pixelSize: 16 }
 			}
 		}
-		Hit { bar: bar; does: "clock" }
+		Hit { owner: bar; does: "clock" }
 	}
 
 	// 4. right: REC, volume, battery, the tray (kit l.638-644)
@@ -436,7 +436,7 @@ PanelWindow {
 					font { family: Style.round; weight: Font.ExtraBold; pixelSize: 10 }
 				}
 			}
-			Hit { bar: bar; does: "rec" }
+			Hit { owner: bar; does: "rec" }
 		}
 		// volume: the speaker's 音 and five antenna bars (kit .ant, level 0-5)
 		Item {
@@ -472,7 +472,7 @@ PanelWindow {
 					}
 				}
 			}
-			Hit { bar: bar; does: "volume" }
+			Hit { owner: bar; does: "volume" }
 		}
 		// battery: four segments in a 1 px frame with its nub, the percent; low turns the segments sun (kit .batt)
 		Item {
@@ -561,7 +561,7 @@ PanelWindow {
 					}
 				}
 			}
-			Hit { id: themesHit; bar: bar; does: "themes" }
+			Hit { id: themesHit; owner: bar; does: "themes" }
 		}
 		// the tray: 16 px chrome discs with the icon in grey (kit .tray l.253)
 		Item {
@@ -608,7 +608,7 @@ PanelWindow {
 							source: icon
 							saturation: -1
 						}
-						Hit { bar: bar; does: "tray"; item: slot.modelData; anchors.margins: -2 }
+						Hit { owner: bar; does: "tray"; item: slot.modelData; anchors.margins: -2 }
 					}
 				}
 			}

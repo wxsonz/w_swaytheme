@@ -22,6 +22,10 @@ A theme links this folder into its bar and lock as `shared` (relative links, mad
 | `panel/Style.qml` | link `../bar/Style.qml`; a theme without `bar/Style.qml` (simple) has its own: `pragma Singleton`, `import QtQuick`, `import qs.shared`, `StyleBase {}` |
 | `panel/shell.qml` | `import QtQuick` + `import Quickshell` + `import qs.shared` + `ShellRoot { settings.watchFiles: false; PanelShell { columns: N; face: Component { Panel {} } } }` (one property per line) |
 | `panel/Panel.qml` | the theme's panel face (below) |
+| `host/shared`, `host/Style.qml` | as `panel/`'s |
+| `host/shell.qml` | `ShellRoot { settings.watchFiles: false; HostShell {} }` (the same in every theme) |
+| `host/Feed.qml`, `host/Alert.qml` | the theme's notification faces (specs/host.md); no Alert: a critical one shows in the feed |
+| `host/qmldir` | `singleton Style 1.0 Style.qml`, then `Feed 1.0 Feed.qml` (and `Alert`): the faces load from the real folder, where Quickshell doesn't register the singleton |
 
 Files in `shared/` reach the theme's `Style` and `Bar` through `import qs`; the theme reaches
 these through `import qs.shared`. Never name a type `Palette` (QtQuick has one).
@@ -58,7 +62,7 @@ Components:
 - `Calendar` (`calendar`): `toggle()`; IPC `calendar-<output>` `toggle`.
 - `AudioPanel` (`audio`): `toggle(x)` (x < 0: at the right edge); IPC `audio-<output>` `toggle`.
 - `Hit`: what a click and the wheel do on one thing of the bar. The theme draws; it lays
-  `Hit { bar: bar; does: "<thing>" }` over the thing (it fills its parent: never put it straight in
+  `Hit { owner: bar; does: "<thing>" }` over the thing (it fills its parent: never put it straight in
   a Row or Column), with `task`, `group` or `item` where the table says. `hovered` is for a hover
   look. Any right click not in the table opens `desk.barMenu()`.
 
@@ -90,6 +94,19 @@ Components:
   `moves` (+1 after each change of `sel`; `from` is the one it left), `busyMs`, `index(name)`; it
   calls `select(name)`, `step(d)`, `go()`, `close()`. IPC target `panel`: `pick(name)`, `go()`,
   `close()`, `state()` ("<phase> <sel> <current>[ <message>]").
+- `HostShell`: the session host (decisions/005): the notification server (`keepOnReload`), the
+  entries (newest first; grouped by app and summary; `due` timeouts on one timer, armed only
+  while something waits; critical ones never time out), the feed and alert windows on the
+  laptop's screen (Overlay layer, no keyboard), IPC target `host`: `reload()` (a theme switch:
+  the `current` link resolved again, the faces loaded from the theme's real host/ folder, never
+  through the link: through it every theme's Feed.qml has one path, and Qt's type cache mixes
+  them), `state()`. Faces get `host` and read
+  `shown`, `held`, `alerting`, `arrivals`; call `click(e)`, `dismiss(e)`, `invoke(e, id)`; they
+  set `edges`, `margin`, `marginTop`, `maxVisible`, `timeoutMs` (Feed) and their implicit size
+  (specs/host.md).
+- `notify-jump ID APP [ENTRY]`: a click's jump to the sender's window (its desktop through
+  gridview, out of the scratchpad, its tmux pane), the window half of ~/_dot/sway's
+  sway-notify-jump; reads `$XDG_RUNTIME_DIR/notify-jump/ID` when the sender left it.
 - `Picture`: a preview shot in a shape: `source`, `radius` or `cut` (a polygon, points in its own
   coordinates), `stand` (the fill until the shot loads, or without one); `ok`. The shot fills the
   width; its top (the bar) always shows.

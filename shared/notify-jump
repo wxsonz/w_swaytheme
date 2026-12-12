@@ -1,0 +1,58 @@
+#!/bin/bash
+# notify-jump ID APP [DESKTOP-ENTRY]: a left click on a notification (HostShell, decisions/005)
+# takes you to the window it came from: its desktop too, and out of the minimized ones. The
+# window half of ~/_dot/sway/bin/sway-notify-jump; the host does the default action and the
+# dismissal itself (that script asked makoctl).
+#   Which window: $XDG_RUNTIME_DIR/notify-jump/ID if the sender left one there (lines con=<sway con
+#   id>, tmux=<pane id>; ~/_dot/claude_notify/notify.sh does), else a window whose app id or class
+#   matches the app name or desktop entry. None found: no jump.
+# Needs jq, swaymsg; gridview and sway-min (~/.local/bin) when the window is elsewhere or hidden.
+set -u
+id=${1:?usage: notify-jump ID APP [DESKTOP-ENTRY]}
+app=${2:-} entry=${3:-}
+dir=${XDG_RUNTIME_DIR:-/tmp}/notify-jump
+
+# 1. the sender's own pointer, if it left one
+con= pane=
+if [ -f "$dir/$id" ]; then
+	con=$(sed -n 's/^con=//p' "$dir/$id")
+	pane=$(sed -n 's/^tmux=//p' "$dir/$id")
+fi
+tree=$(swaymsg -t get_tree -r)
+# the window may be gone since
+[ -n "$con" ] && [ -z "$(jq --argjson c "$con" '.. | select(.id? == $c) | .id' <<<"$tree")" ] && con=
+
+# 2. else by name: app name or desktop entry against app id / class / instance, letters and
+# digits only, either inside the other
+if [ -z "$con" ]; then
+	con=$(jq -r --arg a "$app" --arg d "$entry" '
+		def key: ascii_downcase | gsub("[^a-z0-9]"; "");
+		([$a, $d] | map(key | select(length > 2))) as $want
+		| [.. | select(.pid? and (.type == "con" or .type == "floating_con"))
+			| select([.app_id, .window_properties.class?, .window_properties.instance?]
+				| map(select(. != null) | key | select(length > 2))
+				| any(.[] as $h | $want[] as $w | ($h | contains($w)) or ($w | contains($h)); .))
+			| .id] | first // empty' <<<"$tree")
+fi
+
+# 3. go there: its desktop first (gridview slides), then out of the scratchpad or focus it
+if [ -n "$con" ]; then
+	hidden=$(jq --argjson c "$con" '[.. | select(.name? == "__i3_scratch") | .. | select(.id? == $c)] | length > 0' <<<"$tree")
+	ws=$(jq --argjson c "$con" 'first(.. | select(.type? == "workspace") | select(any(.. ; .id? == $c)) | .num)' <<<"$tree")
+	here=$(swaymsg -t get_workspaces -r | jq '.[] | select(.focused) | .num')
+	if [ "${ws:-0}" -ge 1 ] && [ "$ws" -le 25 ] && [ "$ws" != "$here" ]; then
+		gridview switch "$ws" && sleep 0.5
+	fi
+	if [ "$hidden" = true ]; then
+		"$HOME/.local/bin/sway-min" toggle "$con"
+	else
+		swaymsg -q "[con_id=$con] focus"
+	fi
+	# the tmux pane it came from, in front inside that terminal
+	if [ -n "$pane" ]; then
+		tmux select-window -t "$pane" 2>/dev/null
+		tmux select-pane -t "$pane" 2>/dev/null
+	fi
+fi
+rm -f "$dir/$id"
+exit 0
