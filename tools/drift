@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# drift: compares themes/simple with the live files it was copied from (~/_dot/sway, ~/.config).
+# Prints what changed: gone, changed (with diff -u, theme copy first), new, and look lines no longer in
+# the config. Read-only. Exit 0 when nothing changed, 1 when something did.
+set -eu
+here=$(dirname "$(readlink -f "$0")")/..
+simple="$here/themes/simple"
+sway="$HOME/_dot/sway"
+n=0
+
+# pair <theme file, under themes/simple> <live file>
+pair() {
+	t="$simple/$1"
+	l="$2"
+	if [ ! -e "$l" ]; then
+		echo "gone: $l"
+		n=$((n + 1))
+		return 0
+	fi
+	if ! cmp -s "$t" "$l"; then
+		echo "changed: $l"
+		diff -u "$t" "$l" || true
+		n=$((n + 1))
+	fi
+	return 0
+}
+
+for f in "$simple"/bar/*.qml; do
+	[ -e "$f" ] || continue
+	b=$(basename "$f")
+	pair "bar/$b" "$sway/bar/$b"
+done
+pair "lock/shell.qml" "$sway/lock/shell.qml"
+for f in "$simple"/lock/*.frag; do
+	[ -e "$f" ] || continue
+	b=$(basename "$f")
+	pair "lock/$b" "$sway/lock/$b"
+done
+pair "mako/config" "$HOME/.config/mako/config"
+pair "fuzzel/fuzzel.ini" "$HOME/.config/fuzzel/fuzzel.ini"
+
+# new files in the live folders that have no copy in the theme
+for f in "$sway"/bar/*.qml; do
+	[ -e "$f" ] || continue
+	b=$(basename "$f")
+	if [ ! -e "$simple/bar/$b" ]; then
+		echo "new: $f"
+		n=$((n + 1))
+	fi
+done
+for f in "$sway"/lock/*.qml "$sway"/lock/*.frag; do
+	[ -e "$f" ] || continue
+	b=$(basename "$f")
+	if [ ! -e "$simple/lock/$b" ]; then
+		echo "new: $f"
+		n=$((n + 1))
+	fi
+done
+
+# every look line must still be in the live config, exactly
+look="$simple/sway/look.conf"
+while IFS= read -r line || [ -n "$line" ]; do
+	case "$line" in
+		''|'#'*) continue ;;
+	esac
+	if ! grep -qxF -- "$line" "$sway/config" 2>/dev/null; then
+		echo "changed: ~/_dot/sway/config no longer has: $line"
+		n=$((n + 1))
+	fi
+done < "$look"
+
+if [ "$n" -eq 0 ]; then
+	echo "drift: none"
+	exit 0
+fi
+echo "drift: $n differences"
+exit 1

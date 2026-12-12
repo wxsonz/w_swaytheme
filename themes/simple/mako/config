@@ -1,0 +1,57 @@
+# colours by huewire (huewire uninstall removes these lines)
+include=/home/wxz/.config/mako/huewire
+
+# always show notifications on the laptop screen
+output=eDP-2
+
+# layout
+anchor=top-center
+outer-margin=16
+margin=8
+width=380
+height=160
+padding=14,16
+border-size=2
+border-radius=10
+max-visible=4
+sort=-time
+group-by=app-name,summary
+
+# look (colours come from the include at the top)
+font=JetBrainsMono Nerd Font 11
+
+# icons
+icons=1
+max-icon-size=48
+icon-location=left
+icon-border-radius=8
+icon-path=/usr/share/icons/breeze-dark
+
+# app name small and dim, title bold, body normal
+markup=1
+format=<span size="small" alpha="60%%">%a</span>\n<b>%s</b>\n%b
+
+# a click takes you to the window the popup came from, then does the app's own click action
+# (~/_dot/sway/bin/sway-notify-jump; mako only runs on sway, KDE has its own popups)
+on-button-left=exec $HOME/.local/bin/sway-notify-jump "$id"
+
+default-timeout=5000
+ignore-timeout=0
+
+[urgency=critical]
+default-timeout=0
+
+[grouped]
+format=<span size="small" alpha="60%%">%a · %g</span>\n<b>%s</b>\n%b
+
+# workspace popup from tag-grid.sh: big centered card, KDE OSD style
+[app-name=tag-grid]
+anchor=center
+width=220
+height=320
+padding=22,24
+border-size=2
+border-radius=22
+icons=0
+text-alignment=center
+format=<span size="small" letter_spacing="3000" alpha="60%%">%s</span>\n%b

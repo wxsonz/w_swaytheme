@@ -1,0 +1,32 @@
+#!/bin/sh
+# B2 of themes/CONTRACT.md: every *.qml file under each theme passes qmllint (exit 0).
+# Warnings pass; qmllint exits 255 on a syntax or semantic error. Its output is not used.
+# Usage: qml_parse <themes-dir>
+set -eu
+
+if [ $# -ne 1 ]; then echo "usage: $0 <themes-dir>" >&2; exit 2; fi
+qmllint=/usr/lib/qt6/bin/qmllint
+if [ ! -x "$qmllint" ]; then
+	echo "qml_parse: qmllint not found at $qmllint"
+	exit 1
+fi
+themes=${1%/}
+if [ ! -d "$themes" ]; then echo "qml_parse: no such folder: $themes" >&2; exit 2; fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fail=0
+for d in "$themes"/*/; do
+	[ -d "$d" ] || continue
+	find "${d%/}" -type f -name '*.qml' | sort
+done > "$tmp/list"
+
+while IFS= read -r f; do
+	rc=0
+	"$qmllint" "$f" >/dev/null 2>&1 || rc=$?
+	if [ "$rc" -ne 0 ]; then
+		echo "$f: qmllint failed (exit $rc)"
+		fail=1
+	fi
+done < "$tmp/list"
+exit $fail

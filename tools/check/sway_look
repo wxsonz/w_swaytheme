@@ -1,0 +1,44 @@
+#!/bin/sh
+# B4 of themes/CONTRACT.md: each theme's sway/look.conf (a) has no bindsym, bindcode, bindswitch,
+# exec, exec_always, output, input or workspace line, and (b) passes `sway -C` in a temp config
+# that holds only a copy of it. (b) runs headless: no sway session is needed.
+# Not `include <look.conf>`: sway -C exits 0 on a bad file reached through include (it prints the
+# error), so the copy is what makes (b) fail; verified by hand.
+# Usage: sway_look <themes-dir>
+set -eu
+
+if [ $# -ne 1 ]; then echo "usage: $0 <themes-dir>" >&2; exit 2; fi
+if ! command -v sway >/dev/null 2>&1; then echo "sway_look: sway not found"; exit 1; fi
+themes=${1%/}
+if [ ! -d "$themes" ]; then echo "sway_look: no such folder: $themes" >&2; exit 2; fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fail=0
+for d in "$themes"/*/; do
+	[ -d "$d" ] || continue
+	f="${d}sway/look.conf"
+	[ -f "$f" ] || continue
+
+	awk -v f="$f" '
+		BEGIN {
+			n = split("bindsym bindcode bindswitch exec exec_always output input workspace", w, " ")
+			for (i = 1; i <= n; i++) bad[w[i]] = 1
+		}
+		($1 in bad) { print f ":" FNR ": not a look line: " $1 }
+	' "$f" > "$tmp/a"
+	if [ -s "$tmp/a" ]; then
+		cat "$tmp/a"
+		fail=1
+	fi
+
+	cp "$f" "$tmp/config"
+	rc=0
+	sway --unsupported-gpu -C -c "$tmp/config" > "$tmp/out" 2>&1 || rc=$?
+	if [ "$rc" -ne 0 ]; then
+		echo "$f: sway -C failed"
+		sed 's/^/    /' "$tmp/out"
+		fail=1
+	fi
+done
+exit $fail

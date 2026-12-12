@@ -1,0 +1,23 @@
+#!/bin/sh
+# B1 of themes/CONTRACT.md: every theme folder has every part (README.md, bar/shell.qml, ...).
+# Usage: theme_parts <themes-dir>
+set -eu
+
+if [ $# -ne 1 ]; then echo "usage: $0 <themes-dir>" >&2; exit 2; fi
+themes=${1%/}
+if [ ! -d "$themes" ]; then echo "theme_parts: no such folder: $themes" >&2; exit 2; fi
+
+parts="README.md bar/shell.qml lock/shell.qml mako/config fuzzel/fuzzel.ini sway/look.conf"
+fail=0
+for d in "$themes"/*/; do
+	[ -d "$d" ] || continue
+	name=${d%/}
+	name=${name##*/}
+	for p in $parts; do
+		if [ ! -f "$themes/$name/$p" ]; then
+			echo "$themes/$name: missing $p"
+			fail=1
+		fi
+	done
+done
+exit $fail

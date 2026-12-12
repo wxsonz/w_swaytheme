@@ -1,0 +1,30 @@
+#!/bin/sh
+# B3 of themes/CONTRACT.md: each theme's fuzzel/fuzzel.ini passes `fuzzel --check-config`.
+# The copy checked has its `include=` lines removed. The include names huewire's colour file in
+# ~/.config (read at run time, not part of the theme), and fuzzel fails when that file is
+# missing; so the check does not read ~/.config. Verified by hand: a missing include fails.
+# Usage: fuzzel_config <themes-dir>
+set -eu
+
+if [ $# -ne 1 ]; then echo "usage: $0 <themes-dir>" >&2; exit 2; fi
+if ! command -v fuzzel >/dev/null 2>&1; then echo "fuzzel_config: fuzzel not found"; exit 1; fi
+themes=${1%/}
+if [ ! -d "$themes" ]; then echo "fuzzel_config: no such folder: $themes" >&2; exit 2; fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fail=0
+for d in "$themes"/*/; do
+	[ -d "$d" ] || continue
+	f="${d}fuzzel/fuzzel.ini"
+	[ -f "$f" ] || continue
+	grep -v '^include=' "$f" > "$tmp/fuzzel.ini" || true
+	rc=0
+	fuzzel --check-config --config="$tmp/fuzzel.ini" > "$tmp/out" 2>&1 || rc=$?
+	if [ "$rc" -ne 0 ]; then
+		echo "$f: fuzzel --check-config failed"
+		sed -e "s|$tmp/fuzzel.ini|$f|g" -e 's/^/    /' "$tmp/out"
+		fail=1
+	fi
+done
+exit $fail
