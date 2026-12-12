@@ -18,7 +18,8 @@ Archivo|https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/Archivo%
 Archivo|https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/Archivo-Italic%5Bwdth,wght%5D.ttf
 Michroma|https://raw.githubusercontent.com/google/fonts/main/ofl/michroma/Michroma-Regular.ttf
 Hachi Maru Pop|https://raw.githubusercontent.com/google/fonts/main/ofl/hachimarupop/HachiMaruPop-Regular.ttf
-Zen Dots|https://raw.githubusercontent.com/google/fonts/main/ofl/zendots/ZenDots-Regular.ttf'
+Zen Dots|https://raw.githubusercontent.com/google/fonts/main/ofl/zendots/ZenDots-Regular.ttf
+VT323|https://raw.githubusercontent.com/google/fonts/main/ofl/vt323/VT323-Regular.ttf'
 
 families=$(printf '%s\n' "$table" | cut -d'|' -f1 | awk '!seen[$0]++')
 got_any=0

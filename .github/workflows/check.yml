@@ -20,7 +20,7 @@ jobs:
       options: --cap-add=SYS_NICE
     steps:
       - name: tools
-        run: pacman -Syu --noconfirm --needed git make python qt6-declarative sway fuzzel
+        run: pacman -Syu --noconfirm --needed git make python qt6-declarative sway fuzzel tmux ghostty
       - uses: actions/checkout@v5
       # the checkout belongs to another user than the container's root
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"

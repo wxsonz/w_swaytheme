@@ -19,6 +19,8 @@ Every theme has every part below, at these paths (the switcher, phase 2, links t
 | window look | `sway/look.conf` | lines of ~/_dot/sway/config | sway (`include`) |
 | card | `about.json` | - | the theme panel, through `swaytheme info` |
 | theme panel | `panel/shell.qml` + its QML | - | Quickshell, through `swaytheme panel` (decisions/004) |
+| terminal: tmux | `tmux/look.conf` | ~/_dot/tmux/status.conf's defaults | tmux, sourced last by ~/_dot/tmux/tmux.conf |
+| terminal: Ghostty | `ghostty/config` | ~/.config/ghostty/config | Ghostty, its last `config-file` |
 
 - `sway/look.conf` holds only look lines: borders, gaps, title bars, fonts, cursor. Never
   keys, outputs, inputs, workspaces or `exec`. It is valid sway config on its own.
@@ -28,6 +30,13 @@ Every theme has every part below, at these paths (the switcher, phase 2, links t
 - `preview/desk.png` and `preview/lock.png` (1280 wide) are the panel's pictures of the theme,
   made by `make previews` (tools/shots in huewire's colours of the moment). Not a required part:
   without them a panel shows a stand-in.
+- `tmux/look.conf` sets only what ~/_dot/tmux/status.conf offers a theme: the `@st_*` pieces
+  (labels, status line parts, `@st_border_on/off`, `@st_drawer_*`), `status-format[0]` (with
+  its own `fill`), `pane-border-lines`. Never a global style option huewire writes
+  (`status-style`, `pane-*-border-style`, ...): huewire rewrites those on every palette change.
+  Colours only as `#{@gc_*}` formats, or the fixed paper/ink neutrals. simple's is empty.
+- `ghostty/config` sets the terminal's type, cursor and padding (`font-family = ""` first, to
+  clear the main config's list), never a colour. simple's is empty.
 - A theme's `README.md` opens with one sentence: what the theme is. Then where its design
   comes from (a section of the theme kit, or "today's look"), and a table of its files.
 
@@ -50,6 +59,10 @@ Every theme has every part below, at these paths (the switcher, phase 2, links t
 - **B5** When a theme's `about.json` isn't one JSON object with `name`, `short`, `line`,
   `type`, `shape` and `motion` as non-empty strings, then `make check` fails naming the file
   and each field (`tools/check/theme_about`).
+- **B6** When a theme's `tmux/look.conf` doesn't parse (`tmux source-file -n`, on a private
+  server), then `make check` fails naming the file, with tmux's error indented.
+- **B7** When a theme's `ghostty/config` fails `ghostty +validate-config`, or sets a colour,
+  then `make check` fails naming the file (and the line, for a colour).
 
 ## Rules here
 - No colours of its own: a theme takes huewire's, and may add only shades derived from

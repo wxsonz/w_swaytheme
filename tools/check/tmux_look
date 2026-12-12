@@ -1,0 +1,27 @@
+#!/bin/sh
+# B6 of themes/CONTRACT.md: every theme's tmux/look.conf parses (tmux source-file -n, on a private
+# tmux server in a temp folder: never the live one).
+# Usage: tmux_look <themes-dir>
+set -eu
+
+if [ $# -ne 1 ]; then echo "usage: $0 <themes-dir>" >&2; exit 2; fi
+themes=${1%/}
+if [ ! -d "$themes" ]; then echo "tmux_look: no such folder: $themes" >&2; exit 2; fi
+if ! command -v tmux >/dev/null 2>&1; then echo "tmux_look: tmux not found"; exit 1; fi
+
+tmp=$(mktemp -d)
+trap 'TMUX_TMPDIR="$tmp" tmux -L check kill-server 2>/dev/null; rm -rf "$tmp"' EXIT
+export TMUX_TMPDIR=$tmp
+unset TMUX
+tmux -L check -f /dev/null new-session -d -s check
+fail=0
+for d in "$themes"/*/; do
+	f=${d}tmux/look.conf
+	[ -f "$f" ] || continue # a missing one is theme_parts' line
+	if ! tmux -L check source-file -n "$f" > "$tmp/out" 2>&1; then
+		echo "$f: tmux can't parse it"
+		sed 's/^/    /' "$tmp/out"
+		fail=1
+	fi
+done
+exit $fail

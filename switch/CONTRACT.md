@@ -21,6 +21,11 @@ closes the theme panel (decisions/004) and tells it what themes there are.
      `mv -T` over the old one; nothing else is left in the folder
   3. effect `swaymsg reload` (sway re-reads look.conf; its exec_always starts the bar again)
   4. effect `makoctl reload`
+  5. effect `tmux source-file ~/.tmux.conf` (it sources the theme's tmux/look.conf), quiet,
+     failure ignored (no tmux server is normal)
+  6. effect `gdbus call --session --dest com.mitchellh.ghostty --object-path
+     /com/mitchellh/ghostty --method org.gtk.Actions.Activate reload-config [] {}` (Ghostty
+     re-reads its config, which includes the theme's ghostty/config), quiet, failure ignored
 - Effects run through one function. With `SWAYTHEME_EFFECTS=<file>` set, it appends the
   command line to the file instead of running it (PROOF-9).
 - `swaytheme info`: one JSON object: `{"current": <name> | null, "themes": [{"name", "dir"
@@ -55,6 +60,8 @@ closes the theme panel (decisions/004) and tells it what themes there are.
 | sway-lock (~/_dot/sway/bin) | `qs -p ~/.config/w_swaytheme/current/lock/shell.qml` (its `*.frag` baked first), else its own ice |
 | sway-rec, Meta+A | `qs -p ~/.config/w_swaytheme/current/bar ipc call ...` |
 | mako | its default `~/.config/mako/config`, a link to `current/mako/config` |
+| tmux (~/_dot/tmux/tmux.conf) | `source-file -q "$HOME/.config/w_swaytheme/current/tmux/look.conf"`, after status.conf and drawer.conf |
+| Ghostty (~/.config/ghostty/config) | `config-file = ?~/.config/w_swaytheme/current/ghostty/config`, after huewire's |
 | fuzzel (and every script that runs it) | its default `~/.config/fuzzel/fuzzel.ini`, a link to `current/fuzzel/fuzzel.ini` |
 
 ## Behaviours (one test each, tests/switch.sh)

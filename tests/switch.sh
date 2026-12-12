@@ -17,7 +17,7 @@ make_repo() { # make_repo <dir>: swaytheme, theme_parts, and fixture themes alph
 	cp "$root/switch/swaytheme" "$r/switch/"
 	cp "$root/tools/check/theme_parts" "$r/tools/check/"
 	for t in alpha beta broken; do
-		mkdir -p "$r/themes/$t/bar" "$r/themes/$t/lock" "$r/themes/$t/panel" "$r/themes/$t/mako" \
+		mkdir -p "$r/themes/$t/bar" "$r/themes/$t/lock" "$r/themes/$t/panel" "$r/themes/$t/mako" "$r/themes/$t/tmux" "$r/themes/$t/ghostty" \
 			"$r/themes/$t/fuzzel" "$r/themes/$t/sway"
 		echo "$t: a fixture theme." > "$r/themes/$t/README.md"
 		echo "// $t bar" > "$r/themes/$t/bar/shell.qml"
@@ -27,9 +27,14 @@ make_repo() { # make_repo <dir>: swaytheme, theme_parts, and fixture themes alph
 		echo "$t fuzzel" > "$r/themes/$t/fuzzel/fuzzel.ini"
 		echo "# $t look" > "$r/themes/$t/sway/look.conf"
 		echo '{}' > "$r/themes/$t/about.json"
+		echo "# $t tmux" > "$r/themes/$t/tmux/look.conf"
+		echo "# $t ghostty" > "$r/themes/$t/ghostty/config"
 	done
 	rm "$r/themes/broken/lock/shell.qml"
 }
+
+# the terminal's reloads after makoctl (tmux re-reads ~/.tmux.conf, Ghostty its config), as logged
+term_eff() { printf 'tmux source-file %s/.tmux.conf\ngdbus call --session --dest com.mitchellh.ghostty --object-path /com/mitchellh/ghostty --method org.gtk.Actions.Activate reload-config [] {}' "$D/home"; }
 
 new_test() { # new_test <name>: sets D to a fresh test folder: repo, home, runtime dir, effects file
 	D=$base/$1
@@ -43,7 +48,10 @@ sw() { # sw <args...>: runs the copy's swaytheme in $D with the test env; sets r
 	# EFF_UNSET=1 leaves SWAYTHEME_EFFECTS unset (B7); otherwise it points at $D/effects
 	rc=0
 	(
-		unset SWAYSOCK WAYLAND_DISPLAY I3SOCK
+		unset SWAYSOCK WAYLAND_DISPLAY I3SOCK TMUX
+		# never the live tmux server or session bus, even if a stub is missing
+		TMUX_TMPDIR=$D/run DBUS_SESSION_BUS_ADDRESS=unix:path=$D/run/no-bus
+		export TMUX_TMPDIR DBUS_SESSION_BUS_ADDRESS
 		HOME=$D/home
 		XDG_CONFIG_HOME=$D/home/.config
 		XDG_RUNTIME_DIR=$D/run
@@ -75,7 +83,7 @@ got_link=$(readlink "$link" || true)
 eff=$(cat "$D/effects")
 n="B2 set with no current link points it at the theme and logs swaymsg reload, makoctl reload"
 if [ "$rc" -eq 0 ] && [ "$got_link" = "$want_link" ] &&
-	[ "$eff" = "$(printf 'swaymsg reload\nmakoctl reload')" ]; then ok "$n"
+	[ "$eff" = "$(printf 'swaymsg reload\nmakoctl reload\n%s' "$(term_eff)")" ]; then ok "$n"
 else failed "$n" "exit $rc, link [$got_link] want [$want_link], effects [$eff]"; fi
 
 # B3
@@ -87,7 +95,7 @@ got_link=$(readlink "$link" || true)
 want_link=$(readlink -f "$D/repo/themes/beta")
 eff=$(cat "$D/effects")
 folder=$(ls -A "$D/home/.config/w_swaytheme")
-want_eff=$(printf 'qs kill -p %s/bar\nswaymsg reload\nmakoctl reload' "$link")
+want_eff=$(printf 'qs kill -p %s/bar\nswaymsg reload\nmakoctl reload\n%s' "$link" "$(term_eff)")
 n="B3 set again logs qs kill, swaymsg reload, makoctl reload in order; only current is left"
 if [ "$rc" -eq 0 ] && [ "$got_link" = "$want_link" ] && [ "$eff" = "$want_eff" ] &&
 	[ "$folder" = current ]; then ok "$n"
@@ -159,7 +167,9 @@ mkdir -p "$D/bin"
 printf '#!/bin/sh\necho "qs $*" >> "%s"\n' "$D/stublog" > "$D/bin/qs"
 printf '#!/bin/sh\necho "swaymsg $*" >> "%s"\nexit 1\n' "$D/stublog" > "$D/bin/swaymsg"
 printf '#!/bin/sh\necho "makoctl $*" >> "%s"\n' "$D/stublog" > "$D/bin/makoctl"
-chmod +x "$D/bin/qs" "$D/bin/swaymsg" "$D/bin/makoctl"
+printf '#!/bin/sh\necho "tmux $*" >> "%s"\n' "$D/stublog" > "$D/bin/tmux"
+printf '#!/bin/sh\necho "gdbus $1" >> "%s"\n' "$D/stublog" > "$D/bin/gdbus"
+chmod +x "$D/bin/qs" "$D/bin/swaymsg" "$D/bin/makoctl" "$D/bin/tmux" "$D/bin/gdbus"
 oldpath=$PATH
 PATH=$D/bin:$PATH
 EFF_UNSET=1
@@ -171,7 +181,8 @@ got_link=$(readlink "$link" || true)
 want_link=$(readlink -f "$D/repo/themes/alpha")
 n="B7 a failing effect exits 6, still links the theme, and the later effects still run"
 if [ "$rc" -eq 6 ] && printf '%s\n' "$err" | grep -qF "swaytheme: swaymsg reload failed" &&
-	[ "$got_link" = "$want_link" ] && [ "$stublog" = "$(printf 'swaymsg reload\nmakoctl reload')" ]; then
+	[ "$got_link" = "$want_link" ] &&
+	[ "$stublog" = "$(printf 'swaymsg reload\nmakoctl reload\ntmux source-file %s/.tmux.conf\ngdbus call' "$D/home")" ]; then
 	ok "$n"
 else failed "$n" "exit $rc, stderr [$err], link [$got_link], stubs [$stublog]"; fi
 
@@ -181,7 +192,9 @@ mkdir -p "$D/bin"
 printf '#!/bin/sh\necho "qs $*" >> "%s"\nexit 1\n' "$D/stublog" > "$D/bin/qs"
 printf '#!/bin/sh\necho "swaymsg $*" >> "%s"\n' "$D/stublog" > "$D/bin/swaymsg"
 printf '#!/bin/sh\necho "makoctl $*" >> "%s"\n' "$D/stublog" > "$D/bin/makoctl"
-chmod +x "$D/bin/qs" "$D/bin/swaymsg" "$D/bin/makoctl"
+printf '#!/bin/sh\necho "tmux $*" >> "%s"\n' "$D/stublog" > "$D/bin/tmux"
+printf '#!/bin/sh\necho "gdbus $1" >> "%s"\n' "$D/stublog" > "$D/bin/gdbus"
+chmod +x "$D/bin/qs" "$D/bin/swaymsg" "$D/bin/makoctl" "$D/bin/tmux" "$D/bin/gdbus"
 oldpath=$PATH
 PATH=$D/bin:$PATH
 EFF_UNSET=1

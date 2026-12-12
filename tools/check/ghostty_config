@@ -1,0 +1,32 @@
+#!/bin/sh
+# B7 of themes/CONTRACT.md: every theme's ghostty/config passes ghostty +validate-config and sets
+# no colour (colours are huewire's, decisions/002).
+# Usage: ghostty_config <themes-dir>
+set -eu
+
+if [ $# -ne 1 ]; then echo "usage: $0 <themes-dir>" >&2; exit 2; fi
+themes=${1%/}
+if [ ! -d "$themes" ]; then echo "ghostty_config: no such folder: $themes" >&2; exit 2; fi
+if ! command -v ghostty >/dev/null 2>&1; then echo "ghostty_config: ghostty not found"; exit 1; fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fail=0
+for d in "$themes"/*/; do
+	f=${d}ghostty/config
+	[ -f "$f" ] || continue # a missing one is theme_parts' line
+	# 1. no colour keys: theme, palette, background, foreground, cursor-color, selection-*, ...
+	awk -v f="$f" '
+		/^[ \t]*#/ { next }
+		{ k = $0; sub(/[ \t]*=.*/, "", k); gsub(/[ \t]/, "", k) }
+		k ~ /^(theme|palette|background|foreground|cursor-color|cursor-text|selection-background|selection-foreground|bold-color|split-divider-color|window-titlebar-background|window-titlebar-foreground|unfocused-split-fill)$/ {
+			print f ":" FNR ": a colour: colours are huewire'"'"'s (decisions/002)"; bad = 1 }
+		END { exit bad }' "$f" || fail=1
+	# 2. Ghostty accepts it
+	if ! ghostty +validate-config --config-file="$f" > "$tmp/out" 2>&1; then
+		echo "$f: ghostty +validate-config failed"
+		sed -e "s|^$f:||" -e 's/^/    /' "$tmp/out"
+		fail=1
+	fi
+done
+exit $fail

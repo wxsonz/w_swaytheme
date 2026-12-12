@@ -85,6 +85,12 @@ files are kept in ~/.local/state/w_swaytheme/pre-cutover with a restore.sh (~/_d
 
 8. **The terminal per theme**: a theme's look for tmux (status bar, pane borders, the key drawer;
    ~/_dot/tmux) and ghostty (type, cursor, padding, an idle-free shader), colours still huewire's.
+   Done 2026-12-12: designed in the kit (each style's "Terminal" section), checked against the
+   research in ~/_research/design/references/terminal-looks-by-style.md, built as each theme's
+   `tmux/look.conf` and `ghostty/config` (B6, B7), shot by tools/shots (terminal.png). ~/_dot/tmux
+   offers the pieces (status.conf's `@st_*`, borders per window, so huewire's palette reloads
+   don't undo them); `swaytheme set` re-sources tmux and reloads Ghostty. The key drawer's
+   contents are still drawer.sh's for every theme (only its frame and title follow the theme).
 9. **Notifications and the launcher in Quickshell**, replacing mako and fuzzel's launcher, so the
    kit's killfeed, alert tape and mail bubble can be drawn (specs/qs-notifications.md).
 Not now: SwayFX for window frames (the owner, 2026-12-12). Long term: the owner's own desktop.

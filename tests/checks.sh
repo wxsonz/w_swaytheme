@@ -43,7 +43,7 @@ indented() { # indented <name> <text> <cmd...>: exit 1 and an indented output li
 
 good_theme() { # good_theme <themes-dir>: writes <themes-dir>/theme, which passes every check
 	d=$1/theme
-	mkdir -p "$d/bar" "$d/lock" "$d/panel" "$d/mako" "$d/fuzzel" "$d/sway"
+	mkdir -p "$d/bar" "$d/lock" "$d/panel" "$d/mako" "$d/fuzzel" "$d/sway" "$d/tmux" "$d/ghostty"
 	printf 'Test theme.\n' > "$d/README.md"
 	printf 'import QtQuick\nItem {}\n' > "$d/bar/shell.qml"
 	printf 'import QtQuick\nItem {}\n' > "$d/lock/shell.qml"
@@ -51,6 +51,8 @@ good_theme() { # good_theme <themes-dir>: writes <themes-dir>/theme, which passe
 	printf 'font=Sans 10\n' > "$d/mako/config"
 	printf '[main]\nfont=Sans:size=10\n' > "$d/fuzzel/fuzzel.ini"
 	printf 'default_border none\n' > "$d/sway/look.conf"
+	printf 'set -g @st_test on\n' > "$d/tmux/look.conf"
+	printf 'cursor-style = block\n' > "$d/ghostty/config"
 	printf '{"name": "Test", "short": "T", "line": "A test.", "type": "Sans", "shape": "square", "motion": "none"}\n' > "$d/about.json"
 }
 
@@ -111,6 +113,29 @@ problem "B5 a missing field fails" "$tmp/b5-bad/theme/about.json: motion must be
 good_theme "$tmp/b5-json"
 printf '{"name": "Test",\n' > "$tmp/b5-json/theme/about.json"
 problem "B5 broken JSON fails" "$tmp/b5-json/theme/about.json: not JSON" "$check/theme_about" "$tmp/b5-json"
+
+# B6
+good_theme "$tmp/b6-good"
+pass "B6 good tmux look passes tmux source-file -n" "$check/tmux_look" "$tmp/b6-good"
+good_theme "$tmp/b6-bad"
+printf 'set -g @st_test on\nnot-a-command x\n' > "$tmp/b6-bad/theme/tmux/look.conf"
+problem "B6 a tmux look tmux can't parse fails" "$tmp/b6-bad/theme/tmux/look.conf: tmux can't parse it" \
+	"$check/tmux_look" "$tmp/b6-bad"
+indented "B6 tmux's error is indented" "unknown command" "$check/tmux_look" "$tmp/b6-bad"
+
+# B7
+good_theme "$tmp/b7-good"
+pass "B7 good ghostty config passes ghostty +validate-config" "$check/ghostty_config" "$tmp/b7-good"
+good_theme "$tmp/b7-bad"
+printf 'cursor-style = wobbly\n' > "$tmp/b7-bad/theme/ghostty/config"
+problem "B7 a ghostty config ghostty rejects fails" "$tmp/b7-bad/theme/ghostty/config: ghostty +validate-config failed" \
+	"$check/ghostty_config" "$tmp/b7-bad"
+indented "B7 ghostty's error is indented" "invalid value" "$check/ghostty_config" "$tmp/b7-bad"
+good_theme "$tmp/b7-colour"
+printf 'background = #000000\n' > "$tmp/b7-colour/theme/ghostty/config"
+problem "B7 a colour in a theme's ghostty config fails (colours are huewire's)" \
+	"$tmp/b7-colour/theme/ghostty/config:1: a colour: colours are huewire's (decisions/002)" \
+	"$check/ghostty_config" "$tmp/b7-colour"
 
 if [ "$fails" -eq 0 ]; then echo "checks tests: all passed"; exit 0; fi
 echo "checks tests: $fails failed"

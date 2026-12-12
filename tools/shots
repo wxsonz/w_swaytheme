@@ -29,7 +29,8 @@ done
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 # this run's shots only: last run's files (a popup this bar doesn't offer) would pass for new ones
-for f in bar desk screen base calendar audio menu panel panel-pick panel-busy panel-switched launcher \
+for f in bar desk screen base calendar audio menu panel panel-pick panel-busy panel-switched terminal \
+	terminal-drawer launcher \
 	notification lock; do
 	rm -f "$out/$f.png"
 done
@@ -66,6 +67,7 @@ trap 'exit 130' INT TERM
 
 mkdir -p "$tmp/home" "$tmp/config" "$tmp/data" "$tmp/cache" "$tmp/state" "$tmp/run"
 chmod 700 "$tmp/run"
+real_home=$HOME   # read only: the terminal step reads its ~/.tmux.conf (and ~/_dot/tmux behind it)
 export HOME=$tmp/home XDG_CONFIG_HOME=$tmp/config XDG_DATA_HOME=$tmp/data \
 	XDG_CACHE_HOME=$tmp/cache XDG_STATE_HOME=$tmp/state XDG_RUNTIME_DIR=$tmp/run
 unset WAYLAND_DISPLAY DISPLAY SWAYSOCK I3SOCK
@@ -101,6 +103,8 @@ cp "$tmp/foot.ini" "$XDG_CONFIG_HOME/foot/foot.ini"
 link=$XDG_CONFIG_HOME/w_swaytheme/current
 mkdir -p "$XDG_CONFIG_HOME/w_swaytheme" "$HOME/.local/bin"
 ln -s "$(readlink -f "$theme")" "$link"
+# tmux.conf finds the link at $HOME/.config, as on the laptop (XDG_CONFIG_HOME unset there)
+ln -s "$XDG_CONFIG_HOME/w_swaytheme" "$HOME/.config/w_swaytheme"
 ln -s "$repo/switch/swaytheme" "$HOME/.local/bin/swaytheme"
 export PATH=$HOME/.local/bin:$PATH
 # the kit's fonts, downloaded into the repo's out/ (never the real home)
@@ -341,6 +345,53 @@ done
 [ "$notification" = ok ] && echo "shots: wrote $out/notification.png" \
 	|| echo "shots: notification.png left out (two tries failed)"
 
+# 8b. terminal.png and terminal-drawer.png: tmux in the theme's look (its tmux/look.conf, through
+# the real ~/.tmux.conf read only, on a private server in the temp folder) in foot with the theme's
+# terminal font and cursor (ghostty/config); then C-b, for the key drawer. Colours: scheme.json's.
+terminal=left-out
+if [ -f "$theme/tmux/look.conf" ] && [ -f "$real_home/.tmux.conf" ] && command -v tmux >/dev/null; then
+	guard
+	python3 - "$XDG_CACHE_HOME/huewire/scheme.json" > "$tmp/gc.conf" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))["schemes"]
+s = d.get("single") or d.get("dark") or d.get("light")
+for k, v in s.items():
+	if isinstance(v, str) and v.startswith("#"):
+		print("set -g @gc_%s '%s'" % (k, v[:7]))
+PY
+	printf 'source-file %s\nsource-file %s\nset -g destroy-unattached off\n' \
+		"$real_home/.tmux.conf" "$tmp/gc.conf" > "$tmp/tmux.conf"
+	export TMUX_TMPDIR=$tmp/run
+	ts() { tmux -L shots -f "$tmp/tmux.conf" "$@"; }
+	printf '%b' "$text1" > "$tmp/p1"; printf '%b' "$text2" > "$tmp/p2"
+	ts new-session -d -s _dot -n claude -x 200 -y 50 "cat '$tmp/p1'; exec sleep 120"
+	ts split-window -h -t _dot:claude "cat '$tmp/p2'; exec sleep 120"
+	ts select-pane -t _dot:claude.0
+	ts new-window -d -t _dot -n nvim "exec sleep 120"
+	ts new-window -d -t _dot -n btop "exec sleep 120"
+	# the theme's terminal font, size and cursor, from its ghostty/config (foot names them alike)
+	font=$(awk -F' *= *' '$1 == "font-family" && $2 != "\"\"" { print $2; exit }' "$theme/ghostty/config" 2>/dev/null)
+	size=$(awk -F' *= *' '$1 == "font-size" { print $2; exit }' "$theme/ghostty/config" 2>/dev/null)
+	cur=$(awk -F' *= *' '$1 == "cursor-style" { print $2; exit }' "$theme/ghostty/config" 2>/dev/null)
+	case $cur in bar) cur=beam ;; underline) ;; *) cur=block ;; esac
+	swaymsg -q workspace number 9
+	foot --app-id=term-shot -o "main.font=${font:-monospace}:size=${size:-11}" -o "cursor.style=$cur" \
+		sh -c "TMUX_TMPDIR='$tmp/run' tmux -L shots -f '$tmp/tmux.conf' attach -t _dot" >/dev/null 2>&1 &
+	WINS="${WINS:-} $!"
+	sleep 1.5
+	if [ -n "$(ts list-clients 2>/dev/null)" ]; then
+		grim "$out/terminal.png" && terminal=ok && echo "shots: wrote $out/terminal.png ($font)"
+		ts send-keys -K -c "$(ts list-clients -F '#{client_name}' | head -1)" C-b
+		sleep 0.6
+		grim "$out/terminal-drawer.png" && echo "shots: wrote $out/terminal-drawer.png"
+		ts send-keys -K -c "$(ts list-clients -F '#{client_name}' | head -1)" Escape
+	else
+		echo "shots: terminal.png: tmux did not attach" >&2
+	fi
+	ts kill-server 2>/dev/null || true
+	unset TMUX_TMPDIR
+fi
+
 # 9. lock.png, last (a locked session takes the screen): the theme's lock on the screen, once it says
 # "secure". A lock with its own shaders (simple's ice) gets them baked here, and a screenshot of the
 # screen under it, as bin/sway-lock gives them.
@@ -377,4 +428,4 @@ if [ "${SHOTS_PREVIEW:-0}" = 1 ] && [ -f "$out/desk.png" ] && [ "$lock" = ok ]; 
 	echo "shots: wrote $theme/preview/desk.png and lock.png"
 fi
 
-echo "shots: done ($out): bar $([ "$drawn" -eq 1 ] && echo ok), panel $panel, launcher $launcher, notification $notification, lock $lock"
+echo "shots: done ($out): bar $([ "$drawn" -eq 1 ] && echo ok), panel $panel, terminal ${terminal:-left-out}, launcher $launcher, notification $notification, lock $lock"

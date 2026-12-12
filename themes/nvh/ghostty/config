@@ -1,0 +1,9 @@
+# nvh: Ghostty for the broadcast lower third (theme kit, NVH × Sportsbrut "09 Terminal"): Share
+# Tech Mono, the kit's data face (fixed-font, like a broadcast character generator), JetBrains
+# Mono for the glyphs it lacks, a block cursor, 12 px of padding. Colours stay huewire's.
+font-family = ""
+font-family = Share Tech Mono
+font-family = JetBrainsMono Nerd Font Mono
+font-size = 10.5
+cursor-style = block
+window-padding-x = 12

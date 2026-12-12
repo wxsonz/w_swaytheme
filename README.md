@@ -38,8 +38,9 @@ The panel is one of its own menus, with a picture of the picked theme.
 ## How it works
 - A theme is a folder, `themes/<name>/`, holding every file that decides how the desktop
   looks: `bar/` and `lock/` (Quickshell), `panel/` (the theme panel), `mako/config`,
-  `fuzzel/fuzzel.ini`, `sway/look.conf` (window look only: no keys, no outputs) and
-  `about.json` (the panel's card). [themes/CONTRACT.md](themes/CONTRACT.md) lists the parts.
+  `fuzzel/fuzzel.ini`, `sway/look.conf` (window look only: no keys, no outputs),
+  `tmux/look.conf` and `ghostty/config` (the terminal: tmux's bar, pane labels and frames;
+  Ghostty's type and cursor) and `about.json` (the panel's card). [themes/CONTRACT.md](themes/CONTRACT.md) lists the parts.
 - `swaytheme set <name>` points `~/.config/w_swaytheme/current` at the theme, then has sway,
   the bar and mako reload. Every program reads its theme through that link.
 - `swaytheme panel` opens the current theme's panel: arrows or 1-9 to pick, Enter to switch,

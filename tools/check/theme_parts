@@ -7,7 +7,7 @@ if [ $# -ne 1 ]; then echo "usage: $0 <themes-dir>" >&2; exit 2; fi
 themes=${1%/}
 if [ ! -d "$themes" ]; then echo "theme_parts: no such folder: $themes" >&2; exit 2; fi
 
-parts="README.md about.json bar/shell.qml lock/shell.qml panel/shell.qml mako/config fuzzel/fuzzel.ini sway/look.conf"
+parts="README.md about.json bar/shell.qml lock/shell.qml panel/shell.qml mako/config fuzzel/fuzzel.ini sway/look.conf tmux/look.conf ghostty/config"
 fail=0
 for d in "$themes"/*/; do
 	[ -d "$d" ] || continue
