@@ -46,15 +46,16 @@ closes the theme panel (decisions/004) and tells it what themes there are.
 | 6 | linked, but an effect failed: `swaytheme: <command line> failed` on stderr; the later effects still run |
 | 1 | the link could not be written (mv's own error on stderr); the old link stays |
 
-## Read by (after the cutover, phase 2; ~/_dot/sway's side, not built here)
+## Read by (live since the cutover, 2026-12-12; ~/_dot/sway's side, not built here)
 | Program | Reaches the theme as |
 |---|---|
 | sway | `include ~/.config/w_swaytheme/current/sway/look.conf` |
 | the bar | `exec_always qs -n -d -p ~/.config/w_swaytheme/current/bar` |
 | the bar's themes button, the bar menu's "themes", the launcher's Themes entry | `~/.local/bin/swaytheme panel` (`make install`) |
-| sway-lock | `qs -p ~/.config/w_swaytheme/current/lock/shell.qml` |
-| mako | `mako -c ~/.config/w_swaytheme/current/mako/config` |
-| fuzzel | `fuzzel --config=~/.config/w_swaytheme/current/fuzzel/fuzzel.ini` |
+| sway-lock (~/_dot/sway/bin) | `qs -p ~/.config/w_swaytheme/current/lock/shell.qml` (its `*.frag` baked first), else its own ice |
+| sway-rec, Meta+A | `qs -p ~/.config/w_swaytheme/current/bar ipc call ...` |
+| mako | its default `~/.config/mako/config`, a link to `current/mako/config` |
+| fuzzel (and every script that runs it) | its default `~/.config/fuzzel/fuzzel.ini`, a link to `current/fuzzel/fuzzel.ini` |
 
 ## Behaviours (one test each, tests/switch.sh)
 - **B1** `list` prints each theme folder, sorted, one per line.

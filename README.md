@@ -67,8 +67,9 @@ sway then reads the theme through the link: the bar as
 `include ~/.config/w_swaytheme/current/sway/look.conf`, and so on
 ([switch/CONTRACT.md](switch/CONTRACT.md), "Read by").
 
-Status: the themes, the switcher and the panel are built and tested in a headless sway; my
-own session still runs the old setup until the cutover ([PLAN.md](PLAN.md), phase 2).
+Status: live on my laptop since 2026-12-12 (the cutover, [PLAN.md](PLAN.md) phase 2). mako and
+fuzzel read their usual config paths, linked into the current theme, so every script that runs
+fuzzel follows the theme too.
 
 ## Development
 - `make check`: the tests (the checks, the switcher against fixtures), then every check
@@ -77,7 +78,8 @@ own session still runs the old setup until the cutover ([PLAN.md](PLAN.md), phas
 - `make shots THEME=nvh`: screenshots of a theme in a private headless sway, in a temp
   HOME; it never touches the live session. `make previews`: every theme's `preview/`
   pictures for the panel. `tools/gallery`: the pictures above, from the shots.
-- `tools/drift`: what changed in my live config since `simple` was copied from it.
+- `tools/drift`: what changed in my old config since `simple` was copied from it (history: since
+  the cutover simple is the source, and has its own themes button).
 
 Layout:
 - `themes/`: one folder per theme ([themes/CONTRACT.md](themes/CONTRACT.md)).

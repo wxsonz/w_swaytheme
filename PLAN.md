@@ -77,6 +77,18 @@ derived from its rules (the kit has none). Phase 2 (the cutover) and phase 3 (si
    workers from specs/w98.md, specs/y2k.md and specs/panel.md. simple's bar gets its button at
    the cutover, when it stops being a copy.
 
+Phase 2, the cutover, done 2026-12-12 at the owner's request: ~/_dot/sway/config includes the
+current theme's look.conf and runs its bar; sway-lock and sway-rec name the link; mako's and
+fuzzel's default configs link into the theme; `make install` ran; simple's bar has its themes
+button (simple stops being a copy: decisions/001 ends here, `tools/drift` is history). The old
+files are kept in ~/.local/state/w_swaytheme/pre-cutover with a restore.sh (~/_dot/sway has no git).
+
+8. **The terminal per theme**: a theme's look for tmux (status bar, pane borders, the key drawer;
+   ~/_dot/tmux) and ghostty (type, cursor, padding, an idle-free shader), colours still huewire's.
+9. **Notifications and the launcher in Quickshell**, replacing mako and fuzzel's launcher, so the
+   kit's killfeed, alert tape and mail bubble can be drawn (specs/qs-notifications.md).
+Not now: SwayFX for window frames (the owner, 2026-12-12). Long term: the owner's own desktop.
+
 ## How the work runs
 - The lead (Opus) writes each task as a spec: the files, the kit section and its CSS
   values, the behaviour, the check. A Haiku worker builds it and runs `make check`. The

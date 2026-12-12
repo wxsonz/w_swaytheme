@@ -3,7 +3,7 @@
 // button per window of its desktop, grouped by app (the app's icon once, then its windows; a
 // terminal's show tmux's program glyph and folder; on a desktop switch they fold left into the map
 // and unfold with the new desktop's). Middle:
-// the clock (KDE's format), centred on the screen; a click shows the month (Calendar.qml). Right: ⏺ (sway-rec), volume, battery, the tray.
+// the clock (KDE's format), centred on the screen; a click shows the month (Calendar.qml). Right: ⏺ (sway-rec), volume, battery, the themes button (w_swaytheme), the tray.
 // Volume (KDE's applet): a click opens Audio.qml (devices, default, apps), the wheel 5% a notch,
 // middle click mutes.
 // Right click: on a task, that window's menu (minimize, fullscreen, float, move to, close);
@@ -168,6 +168,7 @@ PanelWindow {
 	function barMenu(x: real): void {
 		menu.open(x, "", [
 			{ label: "grid overview", act: sh("gridview toggle") },
+			{ label: "themes", act: () => Themes.toggle() },
 			{ sep: true },
 			{ label: Recorder.state === "idle" ? "record screen" : "stop recording", act: () => Recorder.toggle(),
 			  off: Recorder.state === "enc" },
@@ -361,7 +362,7 @@ PanelWindow {
 		}
 	}
 
-	// --- right: ⏺, battery, tray
+	// --- right: ⏺, battery, the themes button, tray
 	Row {
 		anchors { right: parent.right; top: parent.top; rightMargin: 4 }
 		spacing: 0
@@ -429,6 +430,19 @@ PanelWindow {
 				function onDateChanged() { capacity.reload(); }
 			}
 			text: "bat " + capacity.text().trim() + "%"
+		}
+
+		// the theme panel (w_swaytheme): lit in the accent while it is open
+		Button {
+			id: themes
+			width: themesLabel.implicitWidth + 16
+			onClicked: Themes.toggle()
+			Label {
+				id: themesLabel
+				anchors.centerIn: parent
+				color: Themes.shown ? Theme.accent : Theme.text
+				text: "󰏘"
+			}
 		}
 
 		Repeater {
