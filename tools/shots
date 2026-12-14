@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # tools/shots: photographs a theme's bar (with three windows open), the desk, its popups (calendar,
-# audio, menu), its theme panel (open, a pick, a switch to the next theme and back), launcher,
+# audio, stats, menu), its theme panel (its arrival held at three points, open, a pick, a switch to
+# the next theme and back), launcher,
 # notification and lock screen in a private headless sway (its own temp HOME, XDG folders and
 # Wayland socket), never the real session or ~/.config. The theme is made current there through
 # switch/swaytheme's link, and the bar runs from the link, as sway runs it after the cutover.
 # Fonts: <repo>/out/data/fonts (XDG_DATA_HOME=<repo>/out/data tools/fonts) when it exists.
 # Colours: the test fixture's; SHOTS_COLOURS=live copies huewire's real files instead (read only).
-# SHOTS_PREVIEW=1 also writes the theme's preview/desk.png and preview/lock.png (make previews).
+# SHOTS_PREVIEW=1 also writes the theme's preview/desk.png (a close look: the bar's left end, a
+# window, the notification) and preview/lock.png (make previews).
+# SHOTS_EXIT=1 also writes frames-exit.png: a notification leaving, frame by frame (its exit must play);
+# SHOTS_EXIT=alone: with no other one shown (the window goes with it).
 # Usage: tools/shots <theme-folder> [<out-folder>]   (default out: <repo>/out/<theme-name>/)
 set -eu
 
@@ -29,9 +33,10 @@ done
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 # this run's shots only: last run's files (a popup this bar doesn't offer) would pass for new ones
-for f in bar desk screen base calendar audio menu panel panel-pick panel-busy panel-switched terminal \
-	terminal-drawer launcher notification-alert \
-	notification lock; do
+for f in bar desk screen base calendar audio stats menu panel panel-pick panel-busy panel-switched terminal \
+	terminal-drawer launcher launcher-query launcher-reopen notification-alert notification-4s notification-7s frames-notification frames-strip \
+	frames-launcher frames-switch arrive-25 arrive-50 arrive-75 \
+	notification lock lock-veil-25 lock-veil-50 lock-veil-75; do
 	rm -f "$out/$f.png"
 done
 if [ "${SHOTS_COLOURS:-}" = live ]; then
@@ -112,6 +117,20 @@ if [ -d "$repo/out/data/fonts" ]; then
 	ln -s "$repo/out/data/fonts" "$XDG_DATA_HOME/fonts"
 fi
 
+# a backlight for the bar's brightness item: a fixture at 70 %, never the real one (shared/Brightness.qml)
+mkdir -p "$tmp/backlight"
+echo 65535 > "$tmp/backlight/max_brightness"
+echo 45875 > "$tmp/backlight/brightness"
+export SWAYTHEME_BACKLIGHT=$tmp/backlight
+# the graphics setup for the battery's mode: a fixture, igpu now and dgpu after the reboot (shared/Gfx.qml)
+mkdir -p "$tmp/gfx/attributes/gpu_mux_mode" "$tmp/gfx/attributes/dgpu_disable"
+echo 1 > "$tmp/gfx/attributes/gpu_mux_mode/current_value"
+echo 1 > "$tmp/gfx/attributes/dgpu_disable/current_value"
+echo '{ "mode": "AsusMuxDgpu" }' > "$tmp/gfx/supergfxd.conf"
+export SWAYTHEME_GFX=$tmp/gfx
+# the stats item's readings: a made-up machine, never this one's (shared/Stats.qml)
+export SWAYTHEME_STATS=$repo/tests/fixtures/stats.json
+
 # 3. start the headless sway with the theme's look; wait for its sockets
 printf 'output HEADLESS-1 resolution 2560x1440 scale 1\ninclude %s\n' "$link/sway/look.conf" \
 	> "$tmp/sway.conf"
@@ -189,6 +208,16 @@ sleep 0.6   # the strip's unfold and the focus chip's draw-in
 grim -g '0,0 2560x64' "$out/bar.png"
 echo "shots: wrote $out/bar.png"
 grim "$out/desk.png" && echo "shots: wrote $out/desk.png"
+# SHOTS_FRAMES=1: the task strip through a desktop switch and back, frame by frame
+if [ -n "${SHOTS_FRAMES:-}" ]; then
+	swaymsg -q workspace number 2
+	for i in 01 02 03 04 05 06 07 08; do grim -g "0,0 1400x40" "$tmp/sf-a$i.png"; done
+	sleep 0.5
+	swaymsg -q workspace number 1
+	for i in $(seq -w 1 26); do grim -g "0,0 1400x40" "$tmp/sf-b$i.png"; done
+	magick "$tmp"/sf-*.png -append "$out/frames-strip.png"
+	sleep 0.5
+fi
 
 # 6. the popups, opened through the bar's IPC: each shot is the top 2560x720, then it closes
 pop() { # pop <png> <target> <open-fn> <close-fn>
@@ -202,7 +231,9 @@ pop() { # pop <png> <target> <open-fn> <close-fn>
 }
 pop calendar.png calendar-HEADLESS-1 toggle toggle
 pop audio.png audio-HEADLESS-1 toggle toggle
+pop stats.png stats-HEADLESS-1 toggle toggle
 pop menu.png menu-HEADLESS-1 task close
+pop menu-power.png menu-HEADLESS-1 power close
 
 # 6b. the theme panel (decisions/004), when the theme has one: `swaytheme panel` opens it; a pick
 # and a switch to the next theme go through its IPC, as the keys would. The switch runs for real
@@ -226,6 +257,21 @@ if [ -f "$theme/panel/shell.qml" ]; then
 	real=$(readlink -f "$theme")
 	next=$(swaytheme list | awk -v n="$name" 'NR == 1 { first = $0 } f { print; f = 0; done = 1 } $0 == n { f = 1 } END { if (!done) print first }')
 	nreal=$(readlink -f "$repo/themes/$next")
+	# arrive-25, -50, -75.png: the theme's arrival after a switch (decisions/006), held at three
+	# points (SWAYTHEME_ARRIVE_AT). The "old desktop" is this desk's picture in negative, so what
+	# is left of it shows; half size
+	mkdir -p "$XDG_RUNTIME_DIR/swaytheme-shots"
+	if grim -t ppm "$tmp/old.ppm" && magick "$tmp/old.ppm" -negate "$XDG_RUNTIME_DIR/swaytheme-shots/HEADLESS-1.ppm"; then
+		for at in 25 50 75; do
+			SWAYTHEME_FROM=$tmp/none SWAYTHEME_ARRIVE_AT=0.$at swaytheme panel open
+			wait_panel "$real" || true
+			sleep 2
+			grim -s 0.5 "$out/arrive-$at.png" && echo "shots: wrote $out/arrive-$at.png"
+			swaytheme panel close
+			sleep 0.3
+		done
+	fi
+	rm -rf "$XDG_RUNTIME_DIR/swaytheme-shots"
 	if swaytheme panel && wait_panel "$real"; then
 		sleep 1.2   # Hue's colours, then the face's open motion
 		grim -g '1460,0 1100x620' "$out/panel.png" && echo "shots: wrote $out/panel.png ($(pstate "$real"))"
@@ -235,6 +281,12 @@ if [ -f "$theme/panel/shell.qml" ]; then
 		# the whole screen with the panel open: the README's picture of the theme (tools/gallery)
 		grim "$out/screen.png"
 		qs log -p "$real/panel" > "$out/panel.log" 2>&1 || true
+		# SHOTS_FRAMES=1: the whole screen through the switch, a quarter size, about 12 a second
+		GRAB_PID=
+		if [ -n "${SHOTS_FRAMES:-}" ]; then
+			( for i in $(seq -w 1 48); do grim -s 0.25 -t ppm "$tmp/tf-$i.ppm" 2>/dev/null || true; date +%s.%N >> "$tmp/tf-times"; sleep 0.05; done ) &
+			GRAB_PID=$!
+		fi
 		qs -p "$real/panel" ipc call panel go >/dev/null 2>&1
 		sleep 0.45
 		grim -g '1460,0 1100x620' "$out/panel-busy.png" && echo "shots: wrote $out/panel-busy.png"
@@ -246,6 +298,12 @@ if [ -f "$theme/panel/shell.qml" ]; then
 			grim -g '1460,0 1100x620' "$out/panel-switched.png"
 			echo "shots: wrote $out/panel-switched.png ($(pstate "$nreal"); old panel: $(pstate "$real" | grep -q . && echo still open || echo gone))"
 			panel=ok
+			if [ -n "$GRAB_PID" ]; then
+				wait "$GRAB_PID" 2>/dev/null || true
+				cp "$tmp"/tf-0[1-9].ppm "$tmp"/tf-1[0-6].ppm "$out/" 2>/dev/null || true
+				magick montage "$tmp"/tf-*.ppm -tile 8x -geometry +2+2 "$out/frames-switch.png" \
+					&& echo "shots: wrote $out/frames-switch.png (48 frames, $(awk 'NR == 1 { a = $1 } { b = $1 } END { printf "%.0f ms apart", (b - a) / (NR - 1) * 1000 }' "$tmp/tf-times"))"
+			fi
 		else
 			echo "shots: panel: after the switch the link is $(readlink "$link") and $next's panel did not open" >&2
 		fi
@@ -333,25 +391,49 @@ notify_try()
 # link); three apps, one twice (grouped), then a critical one (the alert). Its state over IPC.
 host_try()
 {
-	export SHOTS_HOST=$link/host SHOTS_OUT=$tmp SHOTS_LOG=$tmp/host.log SHOTS_LINK=$link \
+	# a picture for the screenshot notification (sent as its icon, as sway-shot does)
+	export SHOTS_PIC=$theme/preview/desk.png
+	# and a picture file as small as an icon, which is the icon (as Claude Code's hook sends its mascot)
+	export SHOTS_ICON=$repo/tests/fixtures/icon-48.png
+	export SHOTS_HOST=$link/host SHOTS_OUT=$tmp SHOTS_LOG=$tmp/host.log SHOTS_LINK=$link SHOTS_APPS=${SHOTS_APPS_OVERRIDE:-$tmp/apps} \
 		SHOTS_BACK=$(readlink -f "$link") SHOTS_THEMES="$(for d in "$repo"/themes/*/; do [ -f "${d}host/shell.qml" ] && readlink -f "$d"; done)"
 	dbus-run-session -- sh -c '
-		qs -p "$SHOTS_HOST" >"$SHOTS_LOG" 2>&1 &
+		XDG_DATA_DIRS=$SHOTS_APPS qs -p "$SHOTS_HOST" >"$SHOTS_LOG" 2>&1 &
 		hpid=$!
 		for i in $(seq 1 50); do
 			busctl --user status org.freedesktop.Notifications >/dev/null 2>&1 && break
 			sleep 0.1
 		done
-		notify-send -a pacman "12 updates" "linux 7.3.8, mesa 26.1"
+		# SHOTS_EXIT=1: one notification that expires after a second, and a burst of grabs while it goes
+		# (its exit, frame by frame: the owner saw them pop out)
+		if [ -n "${SHOTS_EXIT:-}" ]; then
+			[ "$SHOTS_EXIT" = alone ] || notify-send -t 4000 -a pacman -i system-software-update "Staying" "stays a while"
+			notify-send -t 1000 -a claude -i "$SHOTS_ICON" "Leaving" "the exit, frame by frame"
+			sleep 0.7
+			for i in $(seq -w 1 24); do grim -g "0,0 2560x300" "$SHOTS_OUT/nx-$i.png"; done
+			sleep 0.5
+		fi
+		notify-send -a pacman -i system-software-update "12 updates" "linux 7.3.8, mesa 26.1"
+		# SHOTS_FRAMES=1: a burst of grabs while the first one arrives (the motion, frame by frame)
+		if [ -n "${SHOTS_FRAMES:-}" ]; then
+			for i in 01 02 03 04 05 06 07 08 09 10; do grim -g "1000,0 1560x420" "$SHOTS_OUT/nf-$i.png"; done
+		fi
 		sleep 0.3
-		notify-send -a grim "Screenshot saved" "~/Pictures/shot_06.png"
+		notify-send -a grim -i "$SHOTS_PIC" "Screenshot saved" "~/Pictures/shot_06.png"
 		sleep 0.3
-		notify-send -a claude "Needs input" "w_swaytheme: approve the cutover?"
+		notify-send -a claude -i "$SHOTS_ICON" "Needs input" "w_swaytheme: approve the cutover?"
 		sleep 0.3
-		notify-send -a claude "Needs input" "w_swaytheme: still waiting"
+		notify-send -a claude -i "$SHOTS_ICON" "Needs input" "w_swaytheme: still waiting"
 		sleep 1
 		rc=1
 		kill -0 "$hpid" 2>/dev/null && grim "$SHOTS_OUT/notification.png" && rc=0
+		# SHOTS_LATE=1: the same notifications later on (a theme whose rows change as they age)
+		if [ -n "${SHOTS_LATE:-}" ]; then
+			sleep 2.6
+			grim "$SHOTS_OUT/notification-4s.png"
+			sleep 3
+			grim "$SHOTS_OUT/notification-7s.png"
+		fi
 		for i in 1 2 3 4 5 6 7 8 9 10; do
 			qs ipc --pid "$hpid" call host state > "$SHOTS_OUT/notification.state" 2>"$SHOTS_OUT/notification.state.err"
 			grep -q "^[0-9]" "$SHOTS_OUT/notification.state" && break
@@ -360,6 +442,29 @@ host_try()
 		notify-send -u critical -a battery "Battery low" "5% left"
 		sleep 0.8
 		grim "$SHOTS_OUT/notification-alert.png"
+		# the launcher: open, then "te" typed (the made-up apps of step 7, never the real ones)
+		if [ -n "$(qs ipc --pid "$hpid" call launcher state 2>/dev/null | grep "^[01] ")" ]; then
+			grim "$SHOTS_OUT/launcher-before.png"
+			qs ipc --pid "$hpid" call launcher open >/dev/null 2>&1
+			if [ -n "${SHOTS_FRAMES:-}" ]; then
+				for i in 01 02 03 04 05 06 07 08 09 10; do grim -g "560,160 1440x1000" "$SHOTS_OUT/lf-$i.png"; done
+			fi
+			sleep 0.9   # the longest opening (the nine tiles of Neo-Y2K popping in turn) is 0.6 s
+			grim "$SHOTS_OUT/launcher-host.png"
+			qs ipc --pid "$hpid" call launcher type "${SHOTS_QUERY:-te}" >/dev/null 2>&1
+			sleep 0.3
+			grim "$SHOTS_OUT/launcher-query.png"
+			qs ipc --pid "$hpid" call launcher state > "$SHOTS_OUT/launcher.state" 2>/dev/null
+			qs ipc --pid "$hpid" call launcher why > "$SHOTS_OUT/launcher.why" 2>/dev/null
+			qs ipc --pid "$hpid" call launcher close >/dev/null 2>&1
+			sleep 0.3
+			# opened again: the search clears while it is still hidden (no row may stick from before)
+			qs ipc --pid "$hpid" call launcher open >/dev/null 2>&1
+			sleep 0.6
+			grim "$SHOTS_OUT/launcher-reopen.png"
+			qs ipc --pid "$hpid" call launcher close >/dev/null 2>&1
+			sleep 0.3
+		fi
 		# a theme switch: the link through every theme, the host told to reload each time; its
 		# faces must load each time (no "not a type", no failed load), then back to this theme
 		for t in $SHOTS_THEMES; do
@@ -385,8 +490,27 @@ if [ -f "$theme/host/shell.qml" ]; then
 	if host_try; then
 		cp "$tmp/notification.png" "$out/notification.png"
 		cp "$tmp/notification-alert.png" "$out/notification-alert.png" 2>/dev/null || true
+		cp "$tmp"/notification-[47]s.png "$out/" 2>/dev/null || true
+		# the bursts as contact sheets, one frame per row
+		if ls "$tmp"/nx-*.png >/dev/null 2>&1; then
+			magick "$tmp"/nx-*.png -resize 50% -append "$out/frames-exit.png"
+		fi
+		if ls "$tmp"/nf-*.png >/dev/null 2>&1; then
+			magick "$tmp"/nf-*.png -append "$out/frames-notification.png"
+			magick "$tmp"/lf-*.png -resize 50% -append "$out/frames-launcher.png" 2>/dev/null || true
+		fi
 		cp "$tmp/host.log" "$out/host.log" 2>/dev/null || true
 		notification="ok ($(cat "$tmp/notification.state" 2>/dev/null))"
+		# the theme's own launcher (host/Launcher.qml), when it has one: it replaces fuzzel's shot
+		if [ -s "$tmp/launcher.state" ] && [ -f "$tmp/launcher-host.png" ]; then
+			cp "$tmp/launcher-host.png" "$out/launcher.png"
+			cp "$tmp/launcher-query.png" "$out/launcher-query.png"
+			cp "$tmp/launcher-reopen.png" "$out/launcher-reopen.png" 2>/dev/null || true
+			launcher="host ($(cat "$tmp/launcher.state"))"
+			# it must draw something: the size its face laid its parts out at (the host says)
+			ldrawn=$(sed -n 's/.* drawn \([0-9]*x[0-9]*\).*/\1/p' "$tmp/launcher.why" 2>/dev/null)
+			case $ldrawn in 0x*|*x0|"") launcher="host drew nothing (drawn ${ldrawn:-?})" ;; esac
+		fi
 		# the switch through every theme: any face that failed to load is in the log
 		if grep -qiE "is not a type|unavailable|failed to load|cannot (read|assign)" "$tmp/host.log"; then
 			notification="switch-failed (see $out/host.log)"
@@ -467,7 +591,26 @@ if [ -f "$theme/lock/shell.qml" ]; then
 		[ -e "$f" ] || continue
 		/usr/lib/qt6/bin/qsb --qt6 -o "$tmp/shaders/$(basename "$f").qsb" "$f" >/dev/null 2>&1 || true
 	done
-	grim -t ppm "$tmp/lockrun/HEADLESS-1.ppm" 2>/dev/null || true
+	# the picture under the lock: the desk as shot above (the screen is an empty desk by now)
+	if [ -f "$out/desk.png" ]; then magick "$out/desk.png" "$tmp/lockrun/HEADLESS-1.ppm"
+	else grim -t ppm "$tmp/lockrun/HEADLESS-1.ppm" 2>/dev/null || true; fi
+	# lock-veil-25/50/75.png: the desktop's picture on its way out, held at three points (a theme
+	# whose lock has a veil: specs/lock.md). Each is its own locker; the next one takes the lock over
+	if [ -e "$theme/lock/Arrive.qml" ]; then
+		for at in 25 50 75; do
+			SWAY_LOCK_HOLD=0.$at SWAY_LOCK_RUN=$tmp/lockrun SWAY_LOCK_SHADERS=$tmp/shaders \
+				qs -p "$theme/lock/shell.qml" >"$tmp/lock-hold.log" 2>&1 &
+			HOLD_PID=$!
+			for i in $(seq 1 60); do
+				grep -q "sway-lock: secure" "$tmp/lock-hold.log" 2>/dev/null && break
+				sleep 0.1
+			done
+			sleep 0.6
+			grim "$out/lock-veil-$at.png" 2>/dev/null && echo "shots: wrote $out/lock-veil-$at.png"
+			kill "$HOLD_PID" 2>/dev/null || true
+			wait "$HOLD_PID" 2>/dev/null || true
+		done
+	fi
 	SWAY_LOCK_RUN=$tmp/lockrun SWAY_LOCK_SHADERS=$tmp/shaders \
 		qs -p "$theme/lock/shell.qml" >"$tmp/lock.log" 2>&1 &
 	LOCK_PID=$!
@@ -484,10 +627,24 @@ if [ -f "$theme/lock/shell.qml" ]; then
 	fi
 fi
 
-# 10. previews for the theme panel (make previews): the desk and the lock, 1280 wide
+# 10. previews for the theme panel (make previews). The desk is a close look, not the whole screen
+# (at the panel's size every theme's whole screen looked the same: the owner, 2026-12-14): the
+# screen's top left 640x360 at its real size (the bar's left end, a window's corner), with the
+# notification (what differs from the bare desk) set in its lower right corner. The lock: 1280 wide.
 if [ "${SHOTS_PREVIEW:-0}" = 1 ] && [ -f "$out/desk.png" ] && [ "$lock" = ok ]; then
 	mkdir -p "$theme/preview"
-	magick "$out/desk.png" -resize 1280x "$theme/preview/desk.png"
+	magick "$out/desk.png" -crop 640x360+0+0 +repage "$theme/preview/desk.png"
+	if [ -f "$out/notification.png" ] && [ -f "$out/base.png" ]; then
+		box=$(magick "$out/notification.png" "$out/base.png" -compose difference -composite -colorspace gray \
+			-threshold 2% -format '%@' info: 2>/dev/null || true)
+		case $box in
+		[1-9]*x[1-9]*+*)
+			magick "$out/notification.png" -crop "$box" +repage -resize '420x250>' "$tmp/pv-note.png"
+			magick "$theme/preview/desk.png" "$tmp/pv-note.png" -gravity southeast -geometry +10+10 -composite \
+				"$theme/preview/desk.png"
+			;;
+		esac
+	fi
 	magick "$out/lock.png" -resize 1280x "$theme/preview/lock.png"
 	echo "shots: wrote $theme/preview/desk.png and lock.png"
 fi

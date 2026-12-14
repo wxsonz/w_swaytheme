@@ -12,8 +12,10 @@ StyleBase {
 	readonly property bool day: !Hue.isDark && !live
 
 	// 2. fixed roles (kit l.574-576): paper, ink, the one signal hue
-	readonly property color paperFixed: Hue.mix(Hue.kfg, "#ffffff", 0.62)
-	readonly property color inkFixed: Hue.mix(Hue.kbg, "#000000", 0.75)
+	// paper is always the light one and ink the dark one (the owner, 2026-12-13: a light palette had
+	// them muddy): from the palette's light end toward white, its dark end toward black
+	readonly property color paperFixed: Hue.isDark ? Hue.mix(Hue.kfg, "#ffffff", 0.62) : Hue.mix(Hue.kbg, "#ffffff", 0.55)
+	readonly property color inkFixed: Hue.isDark ? Hue.mix(Hue.kbg, "#000000", 0.75) : Hue.mix(Hue.kfg, "#000000", 0.6)
 	readonly property var redLch: Hue.lch(Hue.k1)
 	readonly property color sig: Hue.fromLch(Math.max(0.56, Math.min(0.66, redLch.l + 0.04)), redLch.c * 2, redLch.h, 1)
 	readonly property var sigLch: Hue.lch(sig)
@@ -69,15 +71,22 @@ StyleBase {
 	row: 30
 	popGap: 0
 	selFill: true
-	// motion (kit l.2289): held poses of H = 50 ms, no easing curve; the bar quantizes
-	readonly property int hold: 50
-	readonly property var holds: [0.55, 0.9, 1.04, 1]
-	foldMs: 2 * hold
-	unfoldMs: 4 * hold
-	foldEasing: Easing.Linear
-	unfoldEasing: Easing.Linear
-	chipMs: 4 * hold
-	chipEasing: Easing.Linear
-	// a value 0..1 run through the four holds (0 stays 0, 1 stays 1)
-	function held(t: real): real { return t <= 0 ? 0 : t >= 1 ? 1 : holds[Math.min(3, Math.floor(t * 4))]; }
+	// motion: smooth and eased (the owner, 2026-12-13: "all of nvh need smooth with ease motion"; the
+	// kit's four held poses of 50 ms looked choppy). held() keeps the kit's shape (past 1, back to 1:
+	// its poses .55, .9, 1.04, 1) as one smooth out-back curve; `ease` is a move's length.
+	readonly property int hold: 50          // a flash's length (an urgent row, a wrong password)
+	readonly property int ease: 320
+	foldMs: 220
+	unfoldMs: ease
+	foldEasing: Easing.InCubic
+	unfoldEasing: Easing.Linear             // the bar runs it through held()
+	chipMs: ease
+	chipEasing: Easing.Linear               // the same
+	// a value 0..1 through a smooth out-back (overshoots to about 1.04, as the kit's poses did)
+	function held(t: real): real {
+		if (t <= 0) return 0;
+		if (t >= 1) return 1;
+		const s = 1.0, u = t - 1;
+		return 1 + (s + 1) * u * u * u + s * u * u;
+	}
 }

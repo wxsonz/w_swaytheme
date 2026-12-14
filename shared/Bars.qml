@@ -1,6 +1,6 @@
 // Bars: a theme's bar, wired: on each screen its Desk (shared state), the theme's Bar, and the shared
-// popups (Menu, Calendar, AudioPanel). A theme's bar/shell.qml is `ShellRoot { Bars {} }`; its
-// Bar.qml takes modelData (the screen), desk, menu, calendar and audio (CONTRACT.md).
+// popups (Menu, Calendar, AudioPanel, StatsPanel). A theme's bar/shell.qml is `ShellRoot { Bars {} }`; its
+// Bar.qml takes modelData (the screen), desk, menu, calendar, audio and stats (CONTRACT.md).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -24,11 +24,12 @@ Scope {
 			id: one
 			required property ShellScreen modelData
 			Desk { id: desk; screen: one.modelData }
-			Bar { id: bar; modelData: one.modelData; desk: desk; menu: menu; calendar: calendar; audio: audio }
+			Bar { id: bar; modelData: one.modelData; desk: desk; menu: menu; calendar: calendar; audio: audio; stats: stats }
 			Menu { id: menu; bar: bar }
 			Calendar { id: calendar; bar: bar }
 			AudioPanel { id: audio; bar: bar }
-			// qs -p <bar> ipc call menu-<output> open | task: the bar's menu, or the first task's
+			StatsPanel { id: stats; bar: bar }
+			// qs -p <bar> ipc call menu-<output> open | task | power: the bar's menu, the first task's, the power group's
 			IpcHandler {
 				target: "menu-" + one.modelData.name
 				function open(): void {
@@ -40,6 +41,11 @@ Scope {
 					if (!t) return;
 					const m = desk.taskMenu(t);
 					menu.open(240, m.title, m.items, m.pick, m.here);
+				}
+				// the power group's own menu, at the right (tools/shots)
+				function power(): void {
+					const m = desk.powerMenu(() => stats.toggle(-1));
+					menu.open(bar.width - 480, m.title, m.items, m.pick, m.here);
 				}
 				function close(): void { menu.close(); }
 			}

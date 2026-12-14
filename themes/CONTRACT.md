@@ -12,7 +12,7 @@ Every theme has every part below, at these paths (the switcher, phase 2, links t
 | Part | Path in the theme | Today it runs from | Read by |
 |---|---|---|---|
 | about | `README.md` | - | people: what it is, its source, its colours' roles |
-| bar | `bar/shell.qml` + its QML | ~/_dot/sway/bar (`qs -n -d -p`) | Quickshell |
+| bar | `bar/shell.qml` + its QML (on shared/Bars: `Bar.qml`, `Style.qml`, `Sound.qml`) | ~/_dot/sway/bar (`qs -n -d -p`) | Quickshell |
 | lock | `lock/shell.qml` (+ its shaders) | ~/_dot/sway/lock, run by `sway-lock` | Quickshell |
 | notifications | `host/shell.qml` + `Feed.qml`, `Alert.qml` | mako (retired) | the session host, Quickshell (decisions/005) |
 | (retired) | `mako/config` | ~/.config/mako/config | nothing since decisions/005; kept for going back to mako |
@@ -28,7 +28,8 @@ Every theme has every part below, at these paths (the switcher, phase 2, links t
 - `about.json` is one JSON object of strings: `name` (shown name), `short` (a word or two, for
   cells), `line` (one sentence), `type`, `shape`, `motion` (a few words each: the theme's type,
   shapes and motion, as the panels show them).
-- `preview/desk.png` and `preview/lock.png` (1280 wide) are the panel's pictures of the theme,
+- `preview/desk.png` (a close look, 640x360 of real pixels: the bar's left end, a window's corner, the
+  notification) and `preview/lock.png` (1280 wide) are the panel's pictures of the theme,
   made by `make previews` (tools/shots in huewire's colours of the moment). Not a required part:
   without them a panel shows a stand-in.
 - `tmux/look.conf` sets only what ~/_dot/tmux/status.conf offers a theme: the `@st_*` pieces

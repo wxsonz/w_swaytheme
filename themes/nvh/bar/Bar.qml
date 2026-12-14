@@ -1,7 +1,9 @@
 // Bar: NVH × Sportsbrut's scoreboard (kit scene 1, l.620-644; specs/nvh.md "Bar"). Left: the desk
 // block (12 px slant), ON AIR while recording, the 5×5 map, then a cell per window by app (the app's
 // code, then its windows), the focused one under a paper slab with an 8 px 45° cut that slams across
-// in four held poses. Centre: date, clock, week. Right: REC, volume and battery pips, the tray.
+// in four held poses. Centre: date, clock, week. Right: REC (a click records), then the sound group
+// (volume, brightness), the power group (profile, battery, graphics mode), each one ruled cell with its
+// own clicks (specs/bar-groups.md), the kit cell, the tray.
 // What each click does is shared/Hit.qml's; this file only draws.
 import QtQuick
 import QtQuick.Effects
@@ -18,6 +20,7 @@ PanelWindow {
 	required property var menu
 	required property var calendar
 	required property var audio
+	property var stats: null
 	screen: modelData
 	anchors { top: true; left: true; right: true }
 	implicitHeight: Style.barHeight
@@ -206,10 +209,10 @@ PanelWindow {
 		}
 
 		// 3. the task strip: per app its code ("GHO"), then a cell per window, numbered 01, 02, ...
-		// (kit l.627-633). On a desktop switch it folds back in two held steps and slides in over four.
+		// (kit l.627-633). On a desktop switch it folds back and slides in again, eased.
 		Item {
 			id: strip
-			readonly property real shown: bar.desk.folding ? (bar.desk.reveal > 0.5 ? 0.5 : 0) : Style.held(bar.desk.reveal)
+			readonly property real shown: bar.desk.folding ? bar.desk.reveal : Style.held(bar.desk.reveal)
 			height: bar.h
 			// the room up to the clock; the strip takes what its cells need of it
 			readonly property real room: Math.max(0, bar.width / 2 - bar.clockWidth / 2 - x - 8)
@@ -342,7 +345,7 @@ PanelWindow {
 								height: bar.h
 								text: "!"
 								color: cell.tone
-								opacity: blink.on ? 1 : 0
+								opacity: blink.level
 							}
 						}
 						Rule {}
@@ -407,24 +410,27 @@ PanelWindow {
 		Hit { owner: bar; does: "clock" }
 	}
 
-	// 5. right: REC, volume, battery, the tray (kit l.638-644)
-	// one blink for everything that blinks (kit: 1 s, on for the first half, steps): it runs only
-	// while something is recording or urgent
+	// 5. right: REC, the sound group, the power group, the kit cell, the tray (kit l.638-644)
+	// one pulse for everything that blinks: a smooth fade down and up over 1 s (the owner: all of NVH
+	// eased; the kit's blink was on/off steps). It runs only while something records or is urgent.
 	QtObject {
 		id: blink
-		property bool on: true
+		property real level: 1          // 1: fully on, 0: at its faintest
 	}
-	Timer {
-		interval: 500
-		repeat: true
+	SequentialAnimation {
 		running: Recorder.state === "rec" || bar.desk.tasks.some(t => t.urgent)
-		onRunningChanged: if (!running) blink.on = true
-		onTriggered: blink.on = !blink.on
+		loops: Animation.Infinite
+		onRunningChanged: if (!running) blink.level = 1
+		NumberAnimation { target: blink; property: "level"; to: 0; duration: 500; easing.type: Easing.InOutSine }
+		NumberAnimation { target: blink; property: "level"; to: 1; duration: 500; easing.type: Easing.InOutSine }
 	}
+
 	Row {
 		anchors.right: parent.right
 		height: bar.h
 		Rectangle { width: 1; height: bar.h; color: bar.rule }
+		// REC: always there, a click starts and stops (specs/bar-groups.md). Idle it is the bare word
+		// with a ring; recording, the dot, the time and the tier
 		Part {
 			does: "rec"
 			Mono {
@@ -432,20 +438,64 @@ PanelWindow {
 				color: bar.live ? Style.sigText : Recorder.state === "idle" ? bar.label : Style.sig
 				text: Recorder.state === "rec"
 					? "● " + Math.floor(Recorder.seconds / 60) + ":" + String(Recorder.seconds % 60).padStart(2, "0") + " " + Recorder.tierShort
-					: Recorder.state === "enc" ? "● … " + Recorder.tierShort : "rec " + Recorder.tierShort
-				opacity: Recorder.state === "rec" && !blink.on ? 0.25 : 1
+					: Recorder.state === "enc" ? "● … " + Recorder.tierShort : "○ rec"
+				opacity: Recorder.state === "rec" ? 0.25 + 0.75 * blink.level : 1
 			}
 		}
+		// the sound group: volume, then brightness (only while present), one ruled cell. Two click
+		// areas side by side, each with its own wheel; the 16 px between them is the spacer (6 + 4 + 6)
 		Part {
-			does: "volume"
-			Mono { height: bar.h; text: Volume.muted ? "mute" : "vol" }
-			Pips { value: Volume.muted ? 0 : Volume.value }
-			Cond { height: bar.h; text: Math.round(Volume.value * 100); color: Volume.muted ? bar.label : bar.ink }
+			padL: 14
+			padR: 14
+			Item {
+				width: soundVol.implicitWidth
+				height: bar.h
+				Row {
+					id: soundVol
+					height: bar.h
+					spacing: 6
+					Mono { height: bar.h; text: Volume.muted ? "mute" : "vol" }
+					Pips { value: Volume.muted ? 0 : Volume.value }
+					Cond { height: bar.h; text: Math.round(Volume.value * 100); color: Volume.muted ? bar.label : bar.ink }
+				}
+				Hit { owner: bar; does: "volume" }
+			}
+			Item { width: 4; height: bar.h; visible: Brightness.present }
+			Item {
+				visible: Brightness.present
+				width: soundBrt.implicitWidth
+				height: bar.h
+				Row {
+					id: soundBrt
+					height: bar.h
+					spacing: 6
+					Mono { height: bar.h; text: "brt" }
+					Pips { value: Brightness.percent / 100 }
+					Cond { height: bar.h; text: Brightness.percent }
+				}
+				Hit { owner: bar; does: "brightness" }
+			}
 		}
+		// the power group: the profile's code, the battery, the graphics mode, one ruled cell and
+		// one click area (StatsPanel, next profile, the power menu). The CPU's temperature and the
+		// watts are not here: the power menu's readings and StatsPanel have them.
+		// The graphics mode is the last cell: "igp" or "dgp"; while a switch waits for the reboot,
+		// "igp›dgp" in the attention colour (the ink on the bar). Only on a machine with the MUX.
 		Part {
+			does: "power"
+			padL: 14
+			padR: 14
+			Mono { height: bar.h; text: Stats.code; color: Stats.profile === 2 ? bar.ink : bar.label }
 			Mono { height: bar.h; text: Battery.charging ? "chg" : "bat" }
 			Pips { value: Battery.percent / 100; low: Battery.percent <= 15 && !Battery.charging }
 			Cond { height: bar.h; text: Battery.percent }
+			Mono { height: bar.h; visible: Battery.left !== ""; text: Battery.left }
+			Mono {
+				height: bar.h
+				visible: Gfx.present
+				text: Gfx.code + (Gfx.pending ? "›" + Gfx.nextCode : "")
+				color: Gfx.pending ? bar.ink : bar.label
+			}
 		}
 		// the KIT cell: opens the theme panel (decisions/004; kit section 08): a 1 px outline on
 		// hover; while the panel is open, the paper slab with the 8 px 45° cut

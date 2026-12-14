@@ -1,6 +1,8 @@
 // Alert: w-98's tape (kit .tape, specs/w98.md "## Notifications"): a critical notification as a 24 px
 // alert strip across the screen's foot: the app's code in a lo word box with alert text, the summary in
-// lo telop, then 45-degree chevrons of lo to the end. Still: no motion. Click: go there; right click: dismiss.
+// lo telop, then 45-degree chevrons of lo to the end. It runs in from the left in 8 px steps, and
+// its chevrons crawl one stripe (16 px) every 250 ms while it is up, as a hazard tape would; when it
+// goes, it runs out to the right. Click: go there; right click: dismiss.
 import QtQuick
 import QtQuick.Shapes
 import qs.shared
@@ -10,7 +12,37 @@ Item {
 	property var host: null
 	readonly property string edges: "bottom left right"
 	readonly property int margin: 0
-	readonly property var e: host?.alerting ?? null
+	// the alert on screen: the last one stays drawn while it runs out
+	readonly property var live: host?.alerting ?? null
+	property var e: null
+	property bool leaving: false
+	readonly property Item hitItem: strip
+	onLiveChanged: {
+		if (live) {
+			e = live;
+			leaving = false;
+			runIn.restart();
+		} else if (e) {
+			leaving = true;
+			runOut.restart();
+		}
+	}
+	// 0..1 across the screen, shown in 8 px steps
+	property real run: 1
+	NumberAnimation on run { id: runIn; running: false; from: 0; to: 1; duration: 260 }
+	SequentialAnimation {
+		id: runOut
+		NumberAnimation { target: tape; property: "run"; to: 2; duration: 220 }
+		ScriptAction { script: { tape.leaving = false; tape.e = null; tape.run = 1; } }
+	}
+	// the crawl: one stripe every 250 ms while it is up
+	property int crawl: 0
+	Timer {
+		interval: 250
+		repeat: true
+		running: tape.e !== null && !tape.leaving
+		onTriggered: tape.crawl = (tape.crawl + 1) % 2
+	}
 	implicitWidth: 1
 	implicitHeight: 24
 
@@ -23,7 +55,10 @@ Item {
 	}
 
 	Rectangle {
-		anchors.fill: parent
+		id: strip
+		width: parent.width
+		height: parent.height
+		x: Math.round((tape.run - 1) * parent.width / 8) * 8
 		color: Style.alert
 		clip: true
 		Row {
@@ -62,12 +97,14 @@ Item {
 			height: parent.height
 			clip: true
 			Shape {
-				anchors.fill: parent
+				x: tape.crawl * 8 - 8
+				width: parent.width + 16
+				height: parent.height
 				preferredRendererType: Shape.CurveRenderer
 				ShapePath {
 					strokeWidth: -1
 					fillColor: Style.lo
-					PathSvg { path: tape.chevronPath(chevrons.width) }
+					PathSvg { path: tape.chevronPath(chevrons.width + 16) }
 				}
 			}
 		}

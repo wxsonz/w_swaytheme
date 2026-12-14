@@ -1,10 +1,7 @@
-# w98: Ghostty for the PC-98 text screen (theme kit, w-98 "Terminal 端"): a pixel terminal face
-# (VT323, a stand-in: no PC-98 font exists as TrueType), JetBrains Mono for the glyphs it lacks,
-# a block cursor, one dot unit of padding. Colours stay huewire's. Included last by
-# ~/.config/ghostty/config; font-family = "" clears the list the main config began.
-font-family = ""
-font-family = VT323
-font-family = JetBrainsMono Nerd Font Mono
-font-size = 13
+# w98: Ghostty for the PC-98 text screen (theme kit, w-98 "Terminal 端"): the owner's own JetBrains
+# Mono (the main config's) at 9 pt, the size they chose on screen (2026-12-13: 15 px lines, 7 px
+# cells; VT323, the kit's pixel face, was dropped), a block cursor, one dot unit of padding.
+# Colours stay huewire's. Included last by ~/.config/ghostty/config.
+font-size = 9
 cursor-style = block
 window-padding-x = 8

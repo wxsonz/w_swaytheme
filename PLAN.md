@@ -96,8 +96,54 @@ files are kept in ~/.local/state/w_swaytheme/pre-cutover with a restore.sh (~/_d
    Notifications done and live 2026-12-13 (decisions/005): one session host, `themes/<t>/host/`,
    on shared/HostShell.qml; NVH's killfeed, ticket and wall by the lead, w-98's toasts and tape,
    Neo-Y2K's mail bubbles and alert pill, simple's mako copy by Haiku workers (specs/host.md).
-   mako is retired; D-Bus starts the host. Next: the launcher, designed in the kit (w-98
-   "Launch 起", NVH "10 Lineup"; Neo-Y2K's 検索 window was already there), for the owner's review.
+   mako is retired; D-Bus starts the host.
+   The launcher done and live 2026-12-13: in the same host (Alt+Space / Alt+F2 over IPC), designed
+   in the kit (w-98 "Launch 起", NVH "10 Lineup"; Neo-Y2K's 検索 window was there), NVH's by the
+   lead, the rest by Haiku workers; icons through `//@ pragma IconTheme breeze-dark` (the session
+   sets no Qt icon theme). fuzzel stays for the tray menus and the clipboard. The owner's change
+   to NVH's killfeed: a notification lands big (64 px), folds to the kit's 26 px row at 3 s, and to
+   its code chip at 6 s, until 8 s.
+10. **Power and stats in the bar** (specs/stats.md), done 2026-12-14: `shared/Stats`, `stats-read`
+   and `StatsPanel`; the item in every bar (NVH and w-98 by the lead, Neo-Y2K and simple by Haiku
+   workers). The bar's readings come once a minute (the idle rule); the open panel reads each second.
+11. **A switch without the seams** (decisions/006), done 2026-12-14: the panel freezes the screens
+   with a picture, switches under it, and the new theme's panel takes the picture away in the
+   theme's own motion (`panel/Arrive.qml`, specs/arrive.md): NVH's slab sweep by the lead, w-98's
+   stepped fold and Neo-Y2K's drop and pop by Haiku workers, simple fades. Checked in the headless
+   sway (`tools/shots`: arrive-25, -50, -75.png; `SHOTS_FRAMES=1`: frames-switch.png); the owner's
+   look on the live desktop is still to come.
+12. **The launcher, a form per theme** (specs/launcher.md), 2026-12-14: no longer four small boxes
+   near the top. Sizes come from the screen (`host.launchW`/`launchH`, a unit of height / 72). NVH:
+   the whole screen as a game's menu (the big word, the leaning panel); w-98: the terminal plate
+   over the dithered desktop; Neo-Y2K: the keitai 3 x 3 grid in one sky-jelly shell; simple: the
+   same box, bigger (the owner's second round, same day: NVH not a popup, w-98 its terminal look
+   back, Neo-Y2K in harmony). The panel's previews are close looks now
+   (tools/shots step 10). The kit (~/_dot/rice) still shows the old launchers.
+13. **The lock without the seams** (specs/lock.md), 2026-12-14: the lock comes and goes under the
+   desktop's picture in the theme's own scene change (`LockShell.veil` = the theme's Arrive), and
+   no face shows how many characters are typed (`session.typed` replaced `session.length`).
+   Not seen: an unlock (the headless test cannot type a password).
+14. **Brightness, the graphics setup, groups** (specs/brightness.md, specs/gfx.md,
+   specs/bar-groups.md), 2026-12-14: brightness in every bar (`shared/Brightness`, a file watch);
+   gfx's three setups from the bar (`shared/Gfx`: a terminal runs gfx, which asks for sudo and the
+   reboot); then the owner found the right side cluttered: it is now REC (one small mark while idle, a click records), a
+   sound group and a power group, each drawn as one block in the theme's idiom, with a right-click
+   menu of its own for volume, brightness, power, the clock and the app icons. A notification's
+   small picture file (Claude Code's mascot) is its icon again (`HostShell.isPicture`: over 128 px).
+   The sound panel (specs/sound-panel.md): sound & light (levels, outputs, the mic, apps merged per
+   app), a face per theme (`bar/Sound.qml`: w-98's 音 plate with trackbars, Neo-Y2K's 音声出力 window,
+   NVH's AUDIO OUT card; simple's own Audio.qml), by Haiku workers. Each device keeps its own slider
+   and a click makes it the default (KDE's quick switch, the owner's ask). Seen in the headless sway on
+   the laptop's real PipeWire (read only): devices, levels, apps; not yet clicked or dragged.
+   NVH's killfeed shows the app's icon in every stage (its code only without one), and its window
+   reaches the screen edge so a row slides off it; the w-98 and NVH launchers show app icons too.
+   Exits: every feed's list was `height: contentHeight`, so it shrank the moment a row left, and Qt
+   hid that row at once (its exit never played: the owner saw them pop out). Then, alone, it still
+   popped: rewritten so nothing races. A row that goes is marked (`going`), stays shown for the
+   face's `exitMs` while it plays its own exit, and only then is taken out; the window is up because
+   the row is. Lists have a fixed height; `SHOTS_EXIT=1` (and `=alone`) films an exit. Also: a
+   sender's expire time is in ms (it was taken as s).
+
 Not now: SwayFX for window frames (the owner, 2026-12-12). Long term: the owner's own desktop.
 
 ## How the work runs

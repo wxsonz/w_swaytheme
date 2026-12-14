@@ -33,13 +33,18 @@ MouseArea {
 		return ({
 			bar: {},
 			map: { left: () => d.overview() },
-			group: { left: () => d.cycle(group) },
+			group: { left: () => d.cycle(group), right: x => menu(d.groupMenu(group), x) },
 			task: { left: () => d.activate(task), right: x => menu(d.taskMenu(task), x) },
-			clock: { left: () => owner.calendar.toggle() },
+			clock: { left: () => owner.calendar.toggle(), right: x => menu(d.clockMenu(() => owner.calendar.toggle()), x - 120) },
 			rec: { left: () => Recorder.toggle(), right: x => menu(d.recMenu(), x - 160) },
 			themes: { left: () => Themes.toggle() },
-			volume: { left: () => owner.audio.toggle(at(width / 2)), right: () => owner.audio.toggle(at(width / 2)),
+			volume: { left: () => owner.audio.toggle(at(width / 2)), right: x => menu(d.volumeMenu(), x - 120),
 				middle: () => Volume.toggleMute(), wheel: up => Volume.step(up) },
+			brightness: { left: () => owner.audio.toggle(at(width / 2)), middle: () => Brightness.toggle(),
+				right: x => menu(d.brightnessMenu(), x - 120),
+				wheel: up => Brightness.step(up) },
+			power: { left: () => owner.stats.toggle(at(width / 2)), middle: () => Stats.next(),
+				right: x => menu(d.powerMenu(() => owner.stats.toggle(at(width / 2))), x - 160) },
 			tray: { left: x => item.onlyMenu ? trayMenu(x) : item.activate(), middle: () => item.secondaryActivate(),
 				right: x => trayMenu(x), wheel: (up, dy) => item.scroll(dy, false) },
 		})[does] ?? {};
@@ -48,7 +53,8 @@ MouseArea {
 		const r = row(), x = at(mouse.x);
 		if (mouse.button === Qt.LeftButton && r.left) r.left(x);
 		else if (mouse.button === Qt.MiddleButton && r.middle) r.middle(x);
-		else if (mouse.button === Qt.RightButton) r.right ? r.right(x) : menu(owner.desk.barMenu(), x);
+		else if (mouse.button === Qt.RightButton)
+			r.right ? r.right(x) : menu(owner.desk.barMenu(() => menu(owner.desk.recMenu(), x)), x);
 	}
 	onWheel: wheel => {
 		const r = row();

@@ -25,6 +25,7 @@ make_repo() { # make_repo <dir>: swaytheme, theme_parts, and fixture themes alph
 		echo "// $t panel" > "$r/themes/$t/panel/shell.qml"
 		echo "// $t host" > "$r/themes/$t/host/shell.qml"
 		echo "singleton Style 1.0 Style.qml" > "$r/themes/$t/host/qmldir"
+		echo "// $t launcher" > "$r/themes/$t/host/Launcher.qml"
 		echo "$t mako" > "$r/themes/$t/mako/config"
 		echo "$t fuzzel" > "$r/themes/$t/fuzzel/fuzzel.ini"
 		echo "# $t look" > "$r/themes/$t/sway/look.conf"

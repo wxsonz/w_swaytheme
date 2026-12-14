@@ -3,11 +3,17 @@
 // button per window of its desktop, grouped by app (the app's icon once, then its windows; a
 // terminal's show tmux's program glyph and folder; on a desktop switch they fold left into the map
 // and unfold with the new desktop's). Middle:
-// the clock (KDE's format), centred on the screen; a click shows the month (Calendar.qml). Right: ⏺ (sway-rec), volume, battery, the themes button (w_swaytheme), the tray.
+// the clock (KDE's format), centred on the screen; a click shows the month (Calendar.qml), right its menu.
+// Right: ⏺ (sway-rec: a click records), then the groups, each one block: the sound (volume, then
+// brightness with a backlight) and the power (the profile's code, battery figures, the graphics mode);
+// then the themes button (w_swaytheme) and the tray. 8 px between the blocks, none inside one.
 // Volume (KDE's applet): a click opens Audio.qml (devices, default, apps), the wheel 5% a notch,
-// middle click mutes.
-// Right click: on a task, that window's menu (minimize, fullscreen, float, move to, close);
-// on ⏺, the recording tier (chatbox, social, youtube, raw; ⏺'s label names it); anywhere else, the
+// middle click mutes, right its menu. Brightness: a click opens Audio.qml too, middle toggles 100/70 %, right its menu. Power: a click
+// opens StatsPanel.qml, middle steps the power profile, right its menu (profiles, graphics setups, readings).
+// Graphics mode (igp, hyb, dgp; igp›dgp while a reboot is pending, Gfx.qml) is shown after the battery figures.
+// Right click: on a task, that window's menu (minimize, fullscreen, float, move to, close); on an app's icon,
+// the app's menu (new window, close all, move all); on ⏺, the recording tier (chatbox, social, youtube, raw;
+// ⏺'s label names it); anywhere else, the
 // bar's (grid overview, record, screenshots, reload sway).
 import QtQuick
 import Quickshell
@@ -23,6 +29,7 @@ PanelWindow {
 	required property var menu
 	required property var calendar
 	required property var audio
+	required property var stats
 	screen: modelData
 	anchors { top: true; left: true; right: true }
 	implicitHeight: 24
@@ -172,6 +179,7 @@ PanelWindow {
 			{ sep: true },
 			{ label: Recorder.state === "idle" ? "record screen" : "stop recording", act: () => Recorder.toggle(),
 			  off: Recorder.state === "enc" },
+			{ label: "recording tier: " + Recorder.tier + " …", act: () => recMenu(x) },
 			{ label: "screenshot: region", act: sh(Sway.bin + "sway-shot region") },
 			{ label: "screenshot: screen", act: sh(Sway.bin + "sway-shot screen") },
 			{ sep: true },
@@ -186,6 +194,63 @@ PanelWindow {
 		].concat(Recorder.tiers.map(t => ({
 			label: t.id.padEnd(8) + " " + t.about, on: t.id === Recorder.tier, act: () => Recorder.setTier(t.id),
 		}))));
+	}
+	// each group's own menu (as shared/Desk.qml has them; ✓ marks what is set now)
+	function volumeMenu(x: real): void {
+		menu.open(x, "sound", [
+			{ label: "mute", on: volume.muted, off: !volume.sink?.audio,
+			  act: () => { if (volume.sink?.audio) volume.sink.audio.muted = !volume.muted; } },
+			{ sep: true },
+		].concat(audio.sinks.map(n => ({ label: audio.short(n), on: n === volume.sink,
+			act: () => { Pipewire.preferredDefaultAudioSink = n; } })), [
+			{ sep: true },
+			{ label: "mixer", act: sh("pavucontrol") },
+		]), null, -1);
+	}
+	function brightnessMenu(x: real): void {
+		menu.open(x, "brightness", [100, 70, 50, 30, 10].map(p => ({
+			label: String(p).padStart(3) + " %", on: Brightness.percent === p, act: () => Brightness.set(p),
+		})), null, -1);
+	}
+	// the power group's: the profile, the graphics setup (Gfx.qml: the running one says "now"; the
+	// next boot's is ticked), the readings (opens StatsPanel)
+	function powerMenu(x: real): void {
+		const bat = Battery.present ? "battery " + Battery.percent + " %"
+			+ (Battery.charging ? ", charging" : Battery.left ? ", " + Battery.left + " left" : "") : "power";
+		const gfx = !Gfx.present ? [] : [{ sep: true }].concat(Gfx.modes.map(m => ({
+			label: m.id.padEnd(8) + " " + m.about + (m.id === Gfx.now ? "  (now)" : ""),
+			on: m.id === Gfx.next, off: m.id === Gfx.now && !Gfx.pending, act: () => Gfx.set(m.id),
+		})));
+		menu.open(x, bat + (Gfx.pending ? " · " + Gfx.next + " after the reboot" : ""), Stats.names.map((n, i) => ({
+			label: n, on: i === Stats.profile, off: i === 2 && !Stats.canPerf, act: () => Stats.setProfile(i),
+		})).concat(gfx, [
+			{ sep: true },
+			{ label: "readings" + (Stats.temp >= 0 ? "  " + Stats.temp + " °C" : "")
+				+ (Stats.watts >= 0 ? "  " + Math.round(Stats.watts) + " W" : ""),
+			  act: () => bar.stats.toggle(x) },
+		]), null, -1);
+	}
+	// the clock's: the month, and copies of the time and the date
+	function clockMenu(x: real): void {
+		const now = new Date(), time = Qt.formatTime(now, "HH:mm"), date = Qt.formatDate(now, "yyyy-MM-dd");
+		menu.open(x, Qt.formatDate(now, "dddd d MMMM yyyy"), [
+			{ label: "calendar", act: () => bar.calendar.toggle() },
+			{ sep: true },
+			{ label: "copy " + time, act: () => Sway.run(["wl-copy", time]) },
+			{ label: "copy " + date, act: () => Sway.run(["wl-copy", date]) },
+		], null, -1);
+	}
+	// an app's icon: a new window (its desktop entry), close them all; the grid moves them all
+	function groupMenu(grp: var, x: real): void {
+		const entry = DesktopEntries.heuristicLookup(grp.app);
+		const n = grp.tasks.length;
+		menu.open(x, entry?.name || grp.app, [
+			{ label: "new window", off: !entry, act: () => entry.execute() },
+			{ sep: true },
+			{ label: n > 1 ? "close all " + n : "close",
+			  act: () => grp.tasks.forEach(t => Sway.run(["swaymsg", "[con_id=" + t.id + "]", "kill"])) },
+		], d => grp.tasks.forEach(t =>
+			Sway.run(["swaymsg", "[con_id=" + t.id + "]", "move", "to", "workspace", "number", String(d)])), bar.deskNum);
 	}
 	function taskMenu(x: real, t: var): void {
 		const min = Sway.bin + "sway-min";
@@ -285,7 +350,7 @@ PanelWindow {
 							width: bar.groupIcon
 							onClicked: mouse => {
 								if (mouse.button === Qt.RightButton)
-									return bar.barMenu(mapToItem(null, mouse.x, 0).x);
+									return bar.groupMenu(group.modelData, mapToItem(null, mouse.x, 0).x);
 								const ws = group.modelData.tasks;
 								const at = ws.findIndex(t => t.focused);
 								Sway.run([Sway.bin + "sway-min", "toggle", String(ws[(at + 1) % ws.length].id)]);
@@ -353,7 +418,7 @@ PanelWindow {
 	Button {
 		anchors.horizontalCenter: parent.horizontalCenter
 		width: bar.clockWidth
-		onClicked: mouse => mouse.button === Qt.RightButton ? bar.barMenu(mapToItem(null, mouse.x, 0).x)
+		onClicked: mouse => mouse.button === Qt.RightButton ? bar.clockMenu(mapToItem(null, mouse.x, 0).x)
 			: bar.calendar.toggle()
 		Label {
 			anchors.fill: parent
@@ -362,7 +427,8 @@ PanelWindow {
 		}
 	}
 
-	// --- right: ⏺, battery, the themes button, tray
+	// --- right: ⏺ (a click records, a right click picks the tier), the sound block, the power block, the themes button, the tray.
+	// A group is one block: a well (Theme.well) behind its Buttons; 8 px between blocks, none inside one.
 	Row {
 		anchors { right: parent.right; top: parent.top; rightMargin: 4 }
 		spacing: 0
@@ -379,7 +445,7 @@ PanelWindow {
 				color: rec.on ? Theme.red : Theme.text
 				text: Recorder.state === "rec"
 					? "⏺ " + Math.floor(Recorder.seconds / 60) + ":" + String(Recorder.seconds % 60).padStart(2, "0") + " " + Recorder.tierShort
-					: Recorder.state === "enc" ? "⏺ … " + Recorder.tierShort : "⏺ " + Recorder.tierShort
+					: Recorder.state === "enc" ? "⏺ … " + Recorder.tierShort : "⏺"
 				// while recording the dot breathes, so it is seen from the corner of an eye
 				SequentialAnimation on opacity {
 					running: Recorder.state === "rec"
@@ -390,47 +456,139 @@ PanelWindow {
 				}
 			}
 		}
+		Item { width: 8; height: bar.height }
 
-		Button {
-			id: volume
-			readonly property var sink: Pipewire.defaultAudioSink
-			readonly property bool muted: sink?.audio?.muted ?? false
-			readonly property real value: sink?.audio?.volume ?? 0
-			PwObjectTracker { objects: volume.sink ? [volume.sink] : [] }
-			width: volLabel.implicitWidth + 16
-			onClicked: mouse => {
-				if (mouse.button === Qt.MiddleButton) { if (sink?.audio) sink.audio.muted = !muted; }
-				else bar.audio.toggle(mapToItem(null, width / 2, 0).x);
+		// the sound: volume, then the backlight (hidden without one)
+		Item {
+			id: soundBlock
+			width: soundRow.implicitWidth
+			height: bar.height
+			Rectangle {
+				anchors { fill: parent; topMargin: 3; bottomMargin: 3 }
+				radius: 4
+				color: Theme.well
 			}
-			onWheel: wheel => {
-				if (!sink?.audio) return;
-				sink.audio.volume = Math.max(0, Math.min(1, value + (wheel.angleDelta.y > 0 ? 0.05 : -0.05)));
-				sink.audio.muted = false;
-			}
-			Label {
-				id: volLabel
-				anchors.centerIn: parent
-				color: volume.muted ? Theme.dim : Theme.text
-				text: (volume.muted ? "󰝟 " : volume.value < 0.34 ? "󰕿 " : volume.value < 0.67 ? "󰖀 " : "󰕾 ")
-					+ Math.round(volume.value * 100) + "%"
+			Row {
+				id: soundRow
+				height: bar.height
+				Button {
+					id: volume
+					readonly property var sink: Pipewire.defaultAudioSink
+					readonly property bool muted: sink?.audio?.muted ?? false
+					readonly property real value: sink?.audio?.volume ?? 0
+					PwObjectTracker { objects: volume.sink ? [volume.sink] : [] }
+					width: volLabel.implicitWidth + 16
+					onClicked: mouse => {
+						if (mouse.button === Qt.MiddleButton) { if (sink?.audio) sink.audio.muted = !muted; }
+						else if (mouse.button === Qt.RightButton) bar.volumeMenu(mapToItem(null, mouse.x, 0).x);
+						else bar.audio.toggle(mapToItem(null, width / 2, 0).x);
+					}
+					onWheel: wheel => {
+						if (!sink?.audio) return;
+						sink.audio.volume = Math.max(0, Math.min(1, value + (wheel.angleDelta.y > 0 ? 0.05 : -0.05)));
+						sink.audio.muted = false;
+					}
+					Label {
+						id: volLabel
+						anchors.centerIn: parent
+						color: volume.muted ? Theme.dim : Theme.text
+						text: (volume.muted ? "󰝟 " : volume.value < 0.34 ? "󰕿 " : volume.value < 0.67 ? "󰖀 " : "󰕾 ")
+							+ Math.round(volume.value * 100) + "%"
+					}
+				}
+
+				// the screen's backlight (hidden without one): 󰃞 under 34 %, 󰃟 under 67 %, else 󰃠; a click opens Audio.qml,
+				// the middle click toggles 100/70 %, wheel steps 5 %, right its menu
+				Button {
+					id: brightness
+					visible: Brightness.present
+					width: brightLabel.implicitWidth + 16
+					onClicked: mouse => {
+						if (mouse.button === Qt.MiddleButton) Brightness.toggle();
+						else if (mouse.button === Qt.RightButton) bar.brightnessMenu(mapToItem(null, mouse.x, 0).x);
+						else bar.audio.toggle(mapToItem(null, width / 2, 0).x);
+					}
+					onWheel: wheel => Brightness.step(wheel.angleDelta.y > 0)
+					Label {
+						id: brightLabel
+						anchors.centerIn: parent
+						color: Theme.text
+						text: (Brightness.percent < 34 ? "󰃞" : Brightness.percent < 67 ? "󰃟" : "󰃠")
+							+ " " + Brightness.percent + "%"
+					}
+				}
 			}
 		}
+		Item { width: 8; height: bar.height }
 
-		Label {
-			id: battery
-			leftPadding: 10
-			rightPadding: 10
-			FileView {
-				id: capacity
-				path: "/sys/class/power_supply/BAT0/capacity"
-				printErrors: false
+		// the power: the profile's code (eco, bal, perf) with its icon; then the battery figures and the
+		// graphics mode (igp, hyb, dgp; igp›dgp while a reboot is pending, in the accent). A click opens
+		// StatsPanel.qml, the middle click steps the profile, right is its menu (no wheel: a stray scroll must
+		// not change the profile). See specs/stats.md.
+		Item {
+			id: powerBlock
+			width: powerRow.implicitWidth
+			height: bar.height
+			Rectangle {
+				anchors { fill: parent; topMargin: 3; bottomMargin: 3 }
+				radius: 4
+				color: Theme.well
 			}
-			Connections {
-				target: clock
-				function onDateChanged() { capacity.reload(); }
+			Row {
+				id: powerRow
+				height: bar.height
+				Button {
+					id: powerButton
+					width: powerLabels.implicitWidth + 16
+					onClicked: mouse => mouse.button === Qt.RightButton ? bar.powerMenu(mapToItem(null, mouse.x, 0).x)
+						: mouse.button === Qt.MiddleButton ? Stats.next()
+						: bar.stats.toggle(mapToItem(null, width / 2, 0).x)
+					Row {
+						id: powerLabels
+						anchors.centerIn: parent
+						spacing: 14
+						Label {
+							id: statsLabel
+							color: Theme.text
+							text: String.fromCodePoint([0xF0F86, 0xF0F85, 0xF04C5][Stats.profile]) + " " + Stats.code
+						}
+						Label {
+							id: battery
+							color: Gfx.pending ? Theme.accent : Theme.text
+							FileView {
+								id: capacity
+								path: "/sys/class/power_supply/BAT0/capacity"
+								printErrors: false
+							}
+							// while discharging, the time left at the present draw: energy_now / power_now, or charge_now / current_now
+							FileView { id: batStatus; path: "/sys/class/power_supply/BAT0/status"; printErrors: false }
+							FileView { id: energyNow; path: "/sys/class/power_supply/BAT0/energy_now"; printErrors: false }
+							FileView { id: powerNow; path: "/sys/class/power_supply/BAT0/power_now"; printErrors: false }
+							FileView { id: chargeNow; path: "/sys/class/power_supply/BAT0/charge_now"; printErrors: false }
+							FileView { id: currentNow; path: "/sys/class/power_supply/BAT0/current_now"; printErrors: false }
+							readonly property string timeLeft: {
+								if (batStatus.text().trim() !== "Discharging") return "";
+								let have = parseInt(energyNow.text()), draw = parseInt(powerNow.text());
+								if (!(have > 0 && draw > 0)) { have = parseInt(chargeNow.text()); draw = parseInt(currentNow.text()); }
+								if (!(have > 0 && draw > 0)) return "";
+								const m = Math.round(have / draw * 60);
+								return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0");
+							}
+							Connections {
+								target: clock
+								function onDateChanged() {
+									capacity.reload(); batStatus.reload();
+									energyNow.reload(); powerNow.reload(); chargeNow.reload(); currentNow.reload();
+								}
+							}
+							text: "bat " + capacity.text().trim() + "%" + (timeLeft ? " " + timeLeft : "")
+								+ (Gfx.present ? " " + Gfx.now + (Gfx.pending ? " › " + Gfx.next : "") : "")
+						}
+					}
+				}
 			}
-			text: "bat " + capacity.text().trim() + "%"
 		}
+		Item { width: 8; height: bar.height }
 
 		// the theme panel (w_swaytheme): lit in the accent while it is open
 		Button {

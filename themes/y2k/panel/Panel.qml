@@ -59,7 +59,7 @@ Item {
 		GradientStop { position: 1; color: cs[3] }
 	}
 	component Chrome: Gradient {
-		GradientStop { position: 0; color: Style.white }
+		GradientStop { position: 0; color: Style.shine }
 		GradientStop { position: 0.38; color: Style.chrome1 }
 		GradientStop { position: 0.52; color: Style.chrome2 }
 		GradientStop { position: 1; color: Style.chrome1 }

@@ -48,17 +48,17 @@ Item {
 		height: parent.height
 	}
 
-	// 2. motion: values 0..1 run through Style.held (four poses of Style.hold ms, no curve)
+	// 2. motion: values 0..1 run through Style.held (one smooth out-back over Style.ease ms)
 	// open: shown from the right edge leftwards (kit: clip-path inset from the left)
 	property real openT: 0
-	NumberAnimation on openT { from: 0; to: 1; duration: 4 * Style.hold }
+	NumberAnimation on openT { from: 0; to: 1; duration: Style.ease }
 	// the slab: from the cell it was on to the pick's; the pick's cell goes ink from hold 2
 	property real slabFrom: 0
 	property real slabTo: 0
 	property real slabT: 1
 	readonly property real slabAt: slabFrom + (slabTo - slabFrom) * Style.held(slabT)
 	readonly property int inkAt: Style.held(slabT) >= 0.9 ? slabTo : slabFrom
-	NumberAnimation { id: slam; target: face; property: "slabT"; from: 0; to: 1; duration: 4 * Style.hold }
+	NumberAnimation { id: slam; target: face; property: "slabT"; from: 0; to: 1; duration: Style.ease }
 	Connections {
 		target: face.session
 		function onMovesChanged(): void {
@@ -77,7 +77,7 @@ Item {
 	// a switch: the pick covers the kit in play (four holds), the segment bar fills while it runs
 	property real coverT: 0
 	property real segT: 0
-	NumberAnimation { id: cover; target: face; property: "coverT"; from: 0; to: 1; duration: 4 * Style.hold }
+	NumberAnimation { id: cover; target: face; property: "coverT"; from: 0; to: 1; duration: Style.ease }
 	NumberAnimation { id: fill; target: face; property: "segT"; from: 0; to: 1; duration: face.session?.busyMs ?? 1000 }
 	// a failure: one hold of flash, then a three-frame shake
 	property real shake: 0
@@ -86,13 +86,11 @@ Item {
 		PropertyAction { target: flash; property: "visible"; value: true }
 		PauseAnimation { duration: Style.hold }
 		PropertyAction { target: flash; property: "visible"; value: false }
-		PropertyAction { target: face; property: "shake"; value: 5 }
-		PauseAnimation { duration: 33 }
-		PropertyAction { target: face; property: "shake"; value: -4 }
-		PauseAnimation { duration: 33 }
-		PropertyAction { target: face; property: "shake"; value: 2 }
-		PauseAnimation { duration: 33 }
-		PropertyAction { target: face; property: "shake"; value: 0 }
+		// a damped, eased shake (was three 33 ms frames)
+		NumberAnimation { target: face; property: "shake"; to: 6; duration: 45; easing.type: Easing.OutQuad }
+		NumberAnimation { target: face; property: "shake"; to: -5; duration: 80; easing.type: Easing.InOutQuad }
+		NumberAnimation { target: face; property: "shake"; to: 3; duration: 80; easing.type: Easing.InOutQuad }
+		NumberAnimation { target: face; property: "shake"; to: 0; duration: 110; easing.type: Easing.OutQuad }
 	}
 
 	// 3. the window onto the panel: its width is the open motion

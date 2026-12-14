@@ -1,5 +1,6 @@
 #!/bin/sh
-# B1 of themes/CONTRACT.md: every theme folder has every part (README.md, bar/shell.qml, ...).
+# B1 of themes/CONTRACT.md: every theme folder has every part (README.md, bar/shell.qml, ..., and
+# bar/Sound.qml when its bar runs on shared/Bars).
 # Usage: theme_parts <themes-dir>
 set -eu
 
@@ -7,7 +8,7 @@ if [ $# -ne 1 ]; then echo "usage: $0 <themes-dir>" >&2; exit 2; fi
 themes=${1%/}
 if [ ! -d "$themes" ]; then echo "theme_parts: no such folder: $themes" >&2; exit 2; fi
 
-parts="README.md about.json bar/shell.qml lock/shell.qml panel/shell.qml host/shell.qml host/qmldir mako/config fuzzel/fuzzel.ini sway/look.conf tmux/look.conf ghostty/config"
+parts="README.md about.json bar/shell.qml lock/shell.qml panel/shell.qml host/shell.qml host/qmldir host/Launcher.qml mako/config fuzzel/fuzzel.ini sway/look.conf tmux/look.conf ghostty/config"
 fail=0
 for d in "$themes"/*/; do
 	[ -d "$d" ] || continue
@@ -19,5 +20,10 @@ for d in "$themes"/*/; do
 			fail=1
 		fi
 	done
+	# a bar on shared/Bars (its bar/shared link) draws the sound panel's face: without it the bar won't load
+	if [ -e "$themes/$name/bar/shared" ] && [ ! -f "$themes/$name/bar/Sound.qml" ]; then
+		echo "$themes/$name: missing bar/Sound.qml (shared/AudioPanel's face)"
+		fail=1
+	fi
 done
 exit $fail

@@ -1,8 +1,8 @@
-// Bar: w-98's bar (kit l.80-102; specs/w98.md "Bar"). Left: the desk map and number, then per app
-// its icon box and a raised task button per window (the focused one sunk, reverse video, its fill
-// drawn in by the focus chip; minimized in brackets; urgent underlined with a blinking "!"). Centre:
-// the time and date. Right: REC, volume and battery pip gauges, the tray. What each click does is
-// shared/Hit.qml's; this file only draws.
+// Bar: w-98's bar, rev 2 (specs/w98-bar.md): one steel plate with a 2 px raised bevel, readouts in sunk
+// wells, a raised button per window (the focused one pressed, its accent chip grown in by the focus
+// chip; minimized flat; urgent with a blinking "!" and an alert line), each group named by a kanji mark.
+// Left: the desk map and number, the task strip. Centre: the time and date. Right: REC (a click records),
+// the sound and power groups, each a sunken status panel, the themes button, the tray. What each click does is shared/Hit.qml's; this file only draws.
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
@@ -16,11 +16,14 @@ PanelWindow {
 	required property var menu
 	required property var calendar
 	required property var audio
+	property var stats: null
 	screen: modelData
 	anchors { top: true; left: true; right: true }
 	implicitHeight: Style.barHeight
-	color: Style.ground
-	readonly property int h: height - 1
+	color: Style.plate
+	readonly property int h: height
+	// the battery is low: 15 % or less and not charging (its kanji, pips and the alert)
+	readonly property bool batLow: Battery.percent <= 15 && !Battery.charging
 
 	// the bar's text parts: DotGothic16 body, Share Tech Mono labels, Barlow Condensed numbers
 	component Tele: Text {
@@ -33,13 +36,72 @@ PanelWindow {
 		font { family: Style.telop; weight: Font.Bold; pixelSize: 20; letterSpacing: 1.2 }
 		verticalAlignment: Text.AlignVCenter
 	}
-	// a 2 px divider: 1 px steel dark, 1 px steel light (kit l.83)
-	component Div: Item {
-		width: 2
-		height: bar.h - 8
-		y: 4
-		Rectangle { width: 1; height: parent.height; color: Style.lo }
-		Rectangle { x: 1; width: 1; height: parent.height; color: Style.plate2 }
+	// a group's kanji mark (the kit's plate titles): DotGothic16 16 px, dim
+	component Kanji: Text {
+		height: bar.h
+		color: Style.dim
+		font { family: Style.font; pixelSize: 16 }
+		verticalAlignment: Text.AlignVCenter
+	}
+	// a readout's number: Barlow Condensed 700 16 px
+	component Num: Text {
+		height: bar.h
+		color: Style.ink
+		font { family: Style.telop; weight: Font.Bold; pixelSize: 16 }
+		verticalAlignment: Text.AlignVCenter
+	}
+	// a sunk well cut into the plate: 20 px tall at y 2, ground fill, a 2 px sunk bevel. Its content
+	// goes in `content`, `pad` px from the well's edge (the bevel counts in it), centred on the bar
+	component Well: Item {
+		id: well
+		default property alias content: inner.data
+		property int pad: 8
+		property int gap: 8
+		y: 2
+		height: 20
+		width: inner.implicitWidth + pad * 2
+		Rectangle { id: ground; anchors.fill: parent; color: Style.ground }
+		Bevel { id: edge; sunken: true }
+		Row {
+			id: inner
+			x: well.pad
+			anchors.verticalCenter: parent.verticalCenter
+			height: bar.h
+			spacing: well.gap
+		}
+	}
+	// a w-98 status panel: a sunken box in the plate's own colour, 20 px tall at y 2, its parts `gap`
+	// px apart in a Row 6 px in from each edge. A click on it is `does` (as Seg's), through a Loader so
+	// an empty `does` lays no Hit; with an empty `does` each part takes its own click
+	component Box: Item {
+		id: box
+		default property alias content: inner.data
+		property string does: ""
+		property int gap: 8
+		y: 2
+		height: 20
+		width: inner.implicitWidth + 12
+		Rectangle { anchors.fill: parent; color: Style.plate }
+		Bevel { sunken: true }
+		Row {
+			id: inner
+			x: 6
+			anchors.verticalCenter: parent.verticalCenter
+			height: bar.h
+			spacing: box.gap
+		}
+		Loader {
+			anchors.fill: parent
+			active: box.does !== ""
+			sourceComponent: Hit { owner: bar; does: box.does }
+		}
+	}
+	// a groove between groups: 1 px steel dark then 1 px light, 16 px tall at y 4, 8 px clear each side
+	component Groove: Item {
+		width: 18
+		height: bar.h
+		Rectangle { x: 8; y: 4; width: 1; height: 16; color: Style.lo }
+		Rectangle { x: 9; y: 4; width: 1; height: 16; color: Style.hi }
 	}
 	// ten 3 x 10 px pips (kit l.98-99): on ones in ink, low ones in alert
 	component Pips: Item {
@@ -63,18 +125,20 @@ PanelWindow {
 			}
 		}
 	}
-	// a segment of the bar: padding 0 8 px, a gap of 8 px between its parts (kit l.82); a click on
+	// a segment of the bar: its parts `gap` px apart, padL and padR clear on either side; a click on
 	// it is `does`, through a Loader so an empty `does` lays no Hit
 	component Seg: Item {
 		id: seg
 		default property alias content: inner.data
 		property string does: ""
 		property int gap: 8
-		width: inner.implicitWidth + 16
+		property int padL: 8
+		property int padR: 8
+		width: inner.implicitWidth + padL + padR
 		height: bar.h
 		Row {
 			id: inner
-			x: 8
+			x: seg.padL
 			height: parent.height
 			spacing: seg.gap
 		}
@@ -87,17 +151,20 @@ PanelWindow {
 
 	// right click on the bare bar: the bar's menu
 	Hit { owner: bar; does: "bar" }
-	Rectangle { y: bar.h; width: parent.width; height: 1; color: Style.hair }
+	// the plate's bevel, over the whole bar (drawn here; it takes no mouse)
+	Bevel {}
 
-	// 1. left: the desk block and its map, the divider, the task strip
+	// 1. left: the desk block and its map, the task strip. The bar's left edge is the bevel's 2 px
 	Row {
 		id: left
+		x: 2
 		height: bar.h
 
-		// the desk: the 5 x 5 map (cells 5 x 3 px, 1 px gaps, kit l.85-87), the desk label, the
-		// scratchpad and other-screen counts; a click opens the grid
+		// the desk: the 5 x 5 map (cells 5 x 3 px, 1 px gaps, kit l.85-87) or the desk name; a click
+		// opens the grid
 		Seg {
 			does: "map"
+			padR: 0
 			Item {
 				width: 29
 				height: bar.h
@@ -124,16 +191,32 @@ PanelWindow {
 				text: bar.desk.deskName
 				color: Style.ink
 			}
-			Tele {
-				visible: bar.desk.inGrid
-				height: bar.h
-				text: "[" + String(bar.desk.deskNum).padStart(2, "0") + "]"
-				color: Style.ink
+		}
+		// the desk number in a well, while the map shows (a click opens the grid too)
+		Seg {
+			does: "map"
+			visible: bar.desk.inGrid
+			padR: 0
+			Well {
+				Tele {
+					height: bar.h
+					text: "[" + String(bar.desk.deskNum).padStart(2, "0") + "]"
+					color: Style.ink
+				}
 			}
+		}
+		// the scratchpad and other-screen counts, in the plate
+		Seg {
+			padR: 0
+			visible: bar.desk.scratch > 0 || bar.desk.elsewhere > 0
 			Tele { visible: bar.desk.scratch > 0; height: bar.h; text: "◇ " + bar.desk.scratch }
 			Tele { visible: bar.desk.elsewhere > 0; height: bar.h; text: "out " + bar.desk.elsewhere }
 		}
-		Div {}
+		Groove {}
+		Seg {
+			padL: 0
+			Kanji { text: "窓" }
+		}
 
 		// 2. the task strip. Per app: an icon box (the app's icon, else its code), then one raised
 		// button per window. On a desktop switch the strip folds to nothing in six 40 ms steps and
@@ -181,12 +264,13 @@ PanelWindow {
 						readonly property real chipq: Style.steps(bar.desk.chip, 4)
 						readonly property bool inked: focused && chipq >= 0.5
 						height: bar.h
-						width: task === null ? 24 : box.width + 4
+						// an icon box and 4 px after it; a window's button and 4 px after it
+						width: task === null ? Style.cellH + 4 : box.width + 4
 
-						// an app's icon box (kit .ico, 16 x 16, plate2): its icon, else its code
+						// an app's icon box (kit .ico, 16 x 16, plate2, one glyph): its icon, else its code's first letter
 						Rectangle {
 							visible: cell.task === null
-							x: 4
+							x: 0
 							y: Math.floor((bar.h - Style.cellH) / 2)
 							width: Style.cellH
 							height: Style.cellH
@@ -201,29 +285,34 @@ PanelWindow {
 								anchors.fill: parent
 								horizontalAlignment: Text.AlignHCenter
 								visible: cell.icon === ""
-								text: bar.desk.appCode(cell.group ? cell.group.app : "")
+								text: bar.desk.appCode(cell.group ? cell.group.app : "").charAt(0)
 								color: Style.ink
 							}
 						}
 						Hit { owner: bar; does: cell.task ? "task" : "group"; task: cell.task; group: cell.group }
 
-						// a window: a raised button, 18 px tall with 2 px margins (kit .task, l.88)
+						// a window: a raised button at y 2, 20 px tall; its content 8 px in (kit .task, l.88).
+						// Layers: the plate2 fill, the focus chip inside the bevel, the bevel, the text
 						Item {
 							id: box
 							visible: cell.task !== null
-							x: 2
-							y: 3
-							height: 18
+							x: 0
+							y: 2
+							height: 20
 							width: contentRow.implicitWidth + 16
-							// the focus mark: reverse video, grown from the left by the chip
+							readonly property real inW: width - 4
+							Rectangle { anchors.fill: parent; color: Style.plate2; visible: !cell.min }
+							// the focus mark: accent, grown from the left by the chip, inside the bevel
 							Rectangle {
-								x: 0
-								y: 0
-								height: parent.height
-								width: !cell.focused ? 0 : cell.chipq >= 1 ? parent.width
-									: Math.min(parent.width, Math.round(parent.width * cell.chipq / 8) * 8)
+								x: 2
+								y: 2
+								height: 16
+								width: !cell.focused ? 0 : cell.chipq >= 1 ? box.inW
+									: Math.min(box.inW, Math.round(box.inW * cell.chipq / 8) * 8)
 								color: Style.accent
 							}
+							// raised, or sunk while focused (pressed); none when minimized
+							Bevel { sunken: cell.focused; visible: Style.bevel && !cell.min }
 							Row {
 								id: contentRow
 								x: 8
@@ -247,7 +336,7 @@ PanelWindow {
 									color: cell.inked ? Style.accentText : Style.caution
 									font { family: Style.glyphs; pixelSize: 12 }
 								}
-								// the window's number and label; minimized: label in brackets, dimmed
+								// the window's label; minimized: in brackets, dimmed
 								Text {
 									id: label
 									height: parent.height
@@ -274,12 +363,12 @@ PanelWindow {
 									font { family: Style.font; pixelSize: 16 }
 								}
 							}
-							// urgent: a 2 px alert underline inside the button
+							// urgent: a 2 px alert line along the inside bottom, above the bevel
 							Rectangle {
 								visible: cell.urgent
-								x: 0
-								y: parent.height - 2
-								width: parent.width
+								x: 2
+								y: parent.height - 4
+								width: parent.width - 4
 								height: 2
 								color: Style.alert
 							}
@@ -290,7 +379,8 @@ PanelWindow {
 		}
 	}
 
-	// 3. centre: the time (Barlow 700 20 px) and the date in mono, centred on the screen (kit l.96-97)
+	// 3. centre: the kanji mark, the time in a well (Barlow 700 20 px) and the date in mono, centred on
+	// the screen (kit l.96-97)
 	readonly property int clockWidth: bug.width
 	SystemClock {
 		id: clock
@@ -305,13 +395,19 @@ PanelWindow {
 			id: bugRow
 			height: bar.h
 			spacing: 8
-			Telop { height: bar.h; text: Qt.formatDateTime(clock.date, "HH:mm") }
+			Kanji { text: "暦" }
+			Well {
+				pad: 10
+				Telop { height: bar.h; text: Qt.formatDateTime(clock.date, "HH:mm") }
+			}
 			Tele { height: bar.h; text: Qt.formatDateTime(clock.date, "ddd dd MMM yyyy").toUpperCase() }
 		}
 		Hit { owner: bar; does: "clock" }
 	}
 
-	// 4. right: REC, volume, battery, the tray (kit l.101-102). One blink for the REC dot and the
+	// 4. right: REC, the sound group, the power group, the themes button, the
+	// tray (kit l.101-102), 6 px in from the right edge (the bevel and 4 px). The sound and power groups
+	// are each one sunken Box, 8 px of bare plate between them. One blink for the REC dot and the
 	// urgent "!": a stepped timer, running only while something records or is urgent
 	QtObject {
 		id: blink
@@ -326,13 +422,19 @@ PanelWindow {
 	}
 	Row {
 		anchors.right: parent.right
+		anchors.rightMargin: 6
 		height: bar.h
-		Div {}
+		// REC: always there, a click starts and stops (specs/bar-groups.md). Idle it is 録 REC in dim;
+		// recording, the alert dot, the time and the tier
 		Seg {
+			id: recSeg
 			does: "rec"
+			padL: 0
+			padR: 0
+			Kanji { text: "録"; color: Recorder.state === "rec" ? Style.alert : Style.dim }
 			Tele {
-				visible: Recorder.state !== "idle"
 				height: bar.h
+				visible: Recorder.state !== "idle"
 				text: "●"
 				color: Style.alert
 				opacity: Recorder.state === "rec" && !blink.on ? 0 : 1
@@ -340,75 +442,120 @@ PanelWindow {
 			Tele {
 				height: bar.h
 				color: Recorder.state === "idle" ? Style.dim : Style.alert
-				// the kit's REC (l.44: alert, caps); idle it names the tier, dim
-				text: (Recorder.state === "rec"
+				// the kit's REC (l.44: alert, caps); while encoding it names the tier
+				text: Recorder.state === "idle" ? "REC" : (Recorder.state === "rec"
 					? Math.floor(Recorder.seconds / 60) + ":" + String(Recorder.seconds % 60).padStart(2, "0") + " " + Recorder.tierShort
-					: Recorder.state === "enc" ? "… " + Recorder.tierShort : "rec " + Recorder.tierShort).toUpperCase()
+					: "… " + Recorder.tierShort).toUpperCase()
 			}
 		}
-		Seg {
-			does: "volume"
-			Tele { height: bar.h; text: Volume.muted ? "MUTE" : "VOL" }
-			Pips { value: Volume.muted ? 0 : Volume.value }
+		Groove {}
+		// the sound group: volume, then brightness (only while `present`), in one sunken Box, 12 px apart;
+		// each half is its own click area (its own wheel)
+		Box {
+			gap: 12
+			Seg {
+				does: "volume"
+				padL: 0
+				padR: 0
+				Kanji { text: "音" }
+				Pips { value: Volume.muted ? 0 : Volume.value }
+				Num { visible: !Volume.muted; text: String(Math.round(Volume.value * 100)) }
+				Tele { visible: Volume.muted; height: bar.h; text: "MUTE" }
+			}
+			Seg {
+				does: "brightness"
+				visible: Brightness.present
+				padL: 0
+				padR: 0
+				Kanji { text: "光" }
+				Pips { value: Brightness.percent / 100 }
+				Num { text: String(Brightness.percent) }
+			}
 		}
-		Seg {
+		// 8 px of bare plate between the two groups
+		Item { width: 8; height: bar.h }
+		// the power group: the battery (its kanji and pips alert while low), the time left or CHG, the
+		// profile's code (ink in perf), the graphics mode (gfx's code, IGP›DGP while a switch is pending,
+		// in caution). One Box, one click area (specs/bar-groups.md)
+		Box {
+			does: "power"
+			Kanji { text: "電"; color: bar.batLow ? Style.alert : Style.dim }
+			Pips { value: Battery.percent / 100; low: bar.batLow }
+			Num { text: String(Battery.percent) }
+			Tele {
+				visible: Battery.charging || Battery.left !== ""
+				height: bar.h
+				text: Battery.charging ? "CHG" : Battery.left
+			}
 			Tele {
 				height: bar.h
-				text: (Battery.charging ? "CHG " : "BAT ") + Battery.percent
-				color: Battery.percent <= 15 && !Battery.charging ? Style.alert : Style.dim
+				text: Stats.code.toUpperCase()
+				color: Stats.profile === 2 ? Style.ink : Style.dim
 			}
-			Pips { value: Battery.percent / 100; low: Battery.percent <= 15 && !Battery.charging }
+			Tele {
+				visible: Gfx.present
+				height: bar.h
+				text: (Gfx.code + (Gfx.pending ? "›" + Gfx.nextCode : "")).toUpperCase()
+				color: Gfx.pending ? Style.caution : Style.dim
+			}
 		}
-		// the themes button (kit .thb: 16 x 16, 調 in DotGothic16 16 px): plate2 at rest, a 1 px steel
-		// bevel on hover, accent while the theme panel is shown. Its click is Hit "themes" (below)
+		// the groove before the themes button (kept: it still separates the panels from the raised button)
+		Groove {}
+		// the themes button (kit .thb): a 20 x 20 raised plate2 with 調 in DotGothic16 16 px; hovered, the
+		// 調 turns accent; pressed (sunk, accent fill) while the theme panel is shown
 		Item {
 			id: themesBtn
 			readonly property bool open: Themes.shown
-			width: Style.cellH + 16
+			width: 20
 			height: bar.h
-			Rectangle {
-				x: 8
-				y: Math.floor((bar.h - Style.cellH) / 2)
-				width: Style.cellH
-				height: Style.cellH
-				color: themesBtn.open ? Style.accent : Style.plate2
-				Rectangle { visible: themesHit.hovered; width: parent.width; height: 1; color: Style.hi }
-				Rectangle { visible: themesHit.hovered; width: 1; height: parent.height; color: Style.hi }
-				Rectangle { visible: themesHit.hovered; y: parent.height - 1; width: parent.width; height: 1; color: Style.lo }
-				Rectangle { visible: themesHit.hovered; x: parent.width - 1; width: 1; height: parent.height; color: Style.lo }
+			Item {
+				x: 0
+				y: 2
+				width: 20
+				height: 20
+				Rectangle { anchors.fill: parent; color: themesBtn.open ? Style.accent : Style.plate2 }
+				Bevel { sunken: themesBtn.open }
 				Text {
 					anchors.fill: parent
 					horizontalAlignment: Text.AlignHCenter
 					verticalAlignment: Text.AlignVCenter
 					text: "調"
-					color: themesBtn.open ? Style.accentText : Style.ink
+					color: themesBtn.open ? Style.accentText : themesHit.hovered ? Style.accent : Style.ink
 					font { family: Style.font; pixelSize: 16 }
 				}
 			}
 			Hit { id: themesHit; owner: bar; does: "themes" }
 		}
-		// the tray: each item a 16 x 16 plate2 box with its icon, a click is its Hit (kit l.102)
+		// the tray (only with items): 4 px after the button, one well (2 px pad inside its bevel) holding
+		// each item as a 16 x 16 plate2 box with its icon (14 px), 4 px apart; a click is its Hit
 		Seg {
-			gap: 4
-			Repeater {
-				model: SystemTray.items
-				Item {
-					id: slot
-					required property SystemTrayItem modelData
-					width: Style.cellH
-					height: bar.h
-					Rectangle {
-						anchors.centerIn: parent
+			padL: 4
+			padR: 0
+			visible: trayRep.count > 0
+			Well {
+				pad: 4
+				gap: 4
+				Repeater {
+					id: trayRep
+					model: SystemTray.items
+					Item {
+						id: slot
+						required property SystemTrayItem modelData
 						width: Style.cellH
-						height: Style.cellH
-						color: Style.plate2
-						IconImage {
+						height: bar.h
+						Rectangle {
 							anchors.centerIn: parent
-							implicitSize: 14
-							source: slot.modelData.icon
+							width: Style.cellH
+							height: Style.cellH
+							color: Style.plate2
+							IconImage {
+								anchors.centerIn: parent
+								implicitSize: 14
+								source: slot.modelData.icon
+							}
 						}
+						Hit { owner: bar; does: "tray"; item: slot.modelData }
 					}
-					Hit { owner: bar; does: "tray"; item: slot.modelData }
 				}
 			}
 		}

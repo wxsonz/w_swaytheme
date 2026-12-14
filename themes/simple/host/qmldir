@@ -1,3 +1,4 @@
 # host/: the faces HostShell loads from this real folder (decisions/005); Style is the theme's singleton
 singleton Style 1.0 Style.qml
 Feed 1.0 Feed.qml
+Launcher 1.0 Launcher.qml

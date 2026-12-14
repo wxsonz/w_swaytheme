@@ -68,7 +68,7 @@ ShellRoot {
 	property real tapAt: -100
 	property point tapPos: Qt.point(0, 0)
 	property real breathShown: 0
-	readonly property real breath: 1 - Math.exp(-buffer.length / 2.5)   // saturates: no count
+	readonly property real breath: buffer.length > 0 ? 1 : 0   // typed or not: never how many
 	Behavior on breathShown { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 	onBreathChanged: breathShown = breath
 

@@ -27,8 +27,15 @@ Rectangle {
 	readonly property var monitor: screen ? I3.monitors.values.find(m => m.name === screen.name) ?? null : null
 	readonly property string desk: monitor && monitor.activeWorkspace ? monitor.activeWorkspace.name : "-"
 
-	// the password: one filled cell per character, never the characters; 24 cells at most
-	readonly property int n: session ? Math.min(session.length, 24) : 0
+	// the password: never the characters and never how many. While something is typed the strap's
+	// 24 cells are scrambled, and each key scrambles them again (lit(i) is a hash of the cell and
+	// the key count: about a third of the cells, different ones each time)
+	readonly property bool typed: session ? session.typed : false
+	readonly property int taps: session ? session.taps : 0
+	function lit(i: int): bool {
+		const h = Math.sin((i + 1) * 12.9898 + taps * 78.233) * 43758.5453;
+		return typed && h - Math.floor(h) < 0.36;
+	}
 	readonly property int fails: session ? session.fails : 0
 	// a wrong password: the alert tape shows for one beat (two steps of 500 ms), no timer
 	property bool alarm: false
@@ -185,7 +192,7 @@ Rectangle {
 				Item { width: 1; height: 16 }
 				Rectangle { width: parent.width; height: 1; color: Style.hair }
 				Item { width: 1; height: 16 }
-				// the strap: the PW tab, then 24 cells (filled: one per character); busy shows in the tab
+				// the strap: the PW tab, then 24 cells (scrambled while something is typed); busy shows in the tab
 				Row {
 					id: strap
 					height: 32
@@ -208,7 +215,7 @@ Rectangle {
 								required property int index
 								width: 16
 								height: 32
-								color: index < face.n ? Style.ink : Style.empty
+								color: face.lit(index) ? Style.ink : Style.empty
 							}
 						}
 					}

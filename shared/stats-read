@@ -1,0 +1,71 @@
+#!/bin/bash
+# stats-read [SECONDS]: this machine's readings as one line of JSON, once, or again every SECONDS.
+# shared/Stats.qml runs it: once a minute for the bar, every second while the stats panel is open.
+# The devices are found once at the start; a reading itself uses shell builtins only (no process).
+# A reading this machine lacks is -1. Fields:
+#   ac 0|1        on mains            draw µW    the battery's draw or charge rate (power_now)
+#   pkg µW        the CPU package (amdgpu's PPT; -1 on other machines)
+#   temp m°C      the CPU (k10temp, zenpower, coretemp)
+#   busy total    CPU jiffies since boot: busy ones and all (the load is the reader's sum)
+#   khz cap       the fastest core's clock now, and the highest allowed (scaling_max_freq)
+#   memTotal memAvail kB
+#   gpu %  gpuTemp m°C     the amdgpu card       ssd m°C   the first NVMe drive
+#   full design µWh  cycles                      the battery's capacity now and new
+#   fans [{"l": "cpu_fan", "v": 3100}, ...]      every fan the first hwmon with fans has
+S=/sys/class
+
+hw() {  # hw NAME...: the first hwmon folder with one of these driver names, or nothing
+	local h n want
+	for want; do
+		for h in $S/hwmon/hwmon*; do
+			{ read -r n < "$h/name"; } 2>/dev/null && [ "$n" = "$want" ] && { echo "$h"; return; }
+		done
+	done
+}
+rd() {  # rd VAR FILE: the file's first line into VAR, or -1
+	{ read -r "$1" < "$2"; } 2>/dev/null || printf -v "$1" %s -1
+	[ -n "${!1}" ] || printf -v "$1" %s -1
+}
+
+cpu=$(hw k10temp zenpower coretemp) amd=$(hw amdgpu) nvme=$(hw nvme)
+bat= mains= card= fanhw=
+for d in $S/power_supply/*; do
+	rd t "$d/type"
+	[ "$t" = Battery ] && [ -z "$bat" ] && [ -e "$d/capacity" ] && bat=$d
+	[ "$t" = Mains ] && [ -z "$mains" ] && mains=$d
+done
+for d in $S/drm/card[0-9]*/device; do [ -e "$d/gpu_busy_percent" ] && { card=$d; break; }; done
+for d in $S/hwmon/hwmon*; do [ -e "$d/fan1_input" ] && { fanhw=$d; break; }; done
+labels=()
+for f in $fanhw/fan*_input; do
+	[ -e "$f" ] || continue
+	rd l "${f%_input}_label"
+	[ "$l" = -1 ] && { l=${f##*/}; l=${l%_input}; }
+	labels+=("${l//[^A-Za-z0-9_ -]/}")
+done
+
+one() {
+	local ac draw pkg temp gpu gputemp ssd full design cycles khz=-1 cap v f i=0 fans= u n s idle w q sq st k mt=-1 ma=-1
+	rd ac "$mains/online"; rd draw "$bat/power_now"; rd pkg "$amd/power1_input"; rd temp "$cpu/temp1_input"
+	rd gpu "$card/gpu_busy_percent"; rd gputemp "$amd/temp1_input"; rd ssd "$nvme/temp1_input"
+	rd full "$bat/energy_full"; rd design "$bat/energy_full_design"; rd cycles "$bat/cycle_count"
+	rd cap /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq
+	for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq; do
+		rd v "$f"; [ "$v" -gt "$khz" ] && khz=$v
+	done
+	for f in $fanhw/fan*_input; do
+		[ -e "$f" ] || continue
+		rd v "$f"; fans+="${fans:+, }{\"l\": \"${labels[i]}\", \"v\": $v}"; i=$((i + 1))
+	done
+	read -r _ u n s idle w q sq st _ < /proc/stat
+	while read -r k v _; do
+		case $k in MemTotal:) mt=$v ;; MemAvailable:) ma=$v; break ;; esac
+	done < /proc/meminfo
+	printf '{"ac": %d, "draw": %d, "pkg": %d, "temp": %d, "busy": %d, "total": %d, "khz": %d, "cap": %d, "memTotal": %d, "memAvail": %d, "gpu": %d, "gpuTemp": %d, "ssd": %d, "full": %d, "design": %d, "cycles": %d, "fans": [%s]}\n' \
+		"$ac" "$draw" "$pkg" "$temp" $((u + n + s + q + sq + st)) $((u + n + s + q + sq + st + idle + w)) \
+		"$khz" "$cap" "$mt" "$ma" "$gpu" "$gputemp" "$ssd" "$full" "$design" "$cycles" "$fans"
+}
+
+one
+[ -n "${1:-}" ] || exit 0
+while sleep "$1"; do one; done

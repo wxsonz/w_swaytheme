@@ -11,6 +11,8 @@ set -u
 id=${1:?usage: notify-jump ID APP [DESKTOP-ENTRY]}
 app=${2:-} entry=${3:-}
 dir=${XDG_RUNTIME_DIR:-/tmp}/notify-jump
+mkdir -p "$dir"
+log() { printf '%s id=%s app=%s %s\n' "$(date +%T)" "$id" "$app" "$*" >> "$dir/jump.log"; }
 
 # 1. the sender's own pointer, if it left one
 con= pane=
@@ -36,6 +38,7 @@ if [ -z "$con" ]; then
 fi
 
 # 3. go there: its desktop first (gridview slides), then out of the scratchpad or focus it
+[ -n "$con" ] || log "no window (no pointer, no app id like '$app' or '$entry')"
 if [ -n "$con" ]; then
 	hidden=$(jq --argjson c "$con" '[.. | select(.name? == "__i3_scratch") | .. | select(.id? == $c)] | length > 0' <<<"$tree")
 	ws=$(jq --argjson c "$con" 'first(.. | select(.type? == "workspace") | select(any(.. ; .id? == $c)) | .num)' <<<"$tree")
@@ -43,6 +46,7 @@ if [ -n "$con" ]; then
 	if [ "${ws:-0}" -ge 1 ] && [ "$ws" -le 25 ] && [ "$ws" != "$here" ]; then
 		gridview switch "$ws" && sleep 0.5
 	fi
+	log "con=$con desk=${ws:-?} (here ${here:-?}) hidden=$hidden pane=${pane:--}"
 	if [ "$hidden" = true ]; then
 		"$HOME/.local/bin/sway-min" toggle "$con"
 	else
@@ -55,4 +59,6 @@ if [ -n "$con" ]; then
 	fi
 fi
 rm -f "$dir/$id"
+# the log keeps its last 50 lines
+tail -n 50 "$dir/jump.log" > "$dir/jump.log.new" 2>/dev/null && mv "$dir/jump.log.new" "$dir/jump.log"
 exit 0

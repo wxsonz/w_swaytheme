@@ -11,5 +11,8 @@ ShellRoot {
 		face: Component {
 			Face {}
 		}
+		veil: Component {
+			Arrive {}
+		}
 	}
 }

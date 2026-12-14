@@ -13,14 +13,23 @@ StyleBase {
 	readonly property string dot: "DotGothic16"
 	readonly property string hand: "Hachi Maru Pop"
 
-	// 2. the kit's roles (l.153-171). "#013" is #001133 in the kit's CSS shorthand.
+	// 2. the kit's roles (l.153-171), by the palette's lightness (the owner, 2026-12-13: a dark palette
+	// gets dark surfaces, a light one light). The neutrals come from two anchors, never from the
+	// ANSI slots (a light palette fills those the other way round): `hi`, the surface's light end,
+	// and `lo`, the text's end. Light: the kit's white chrome and paper with dark ink. Dark: the same
+	// chrome as gunmetal, dark paper, light ink. "#013" is #001133 in the kit's CSS shorthand.
+	readonly property bool dark: Hue.isDark
+	readonly property color hi: dark ? Hue.mix(Hue.kbg, "#ffffff", 0.16) : Hue.mix(Hue.kbg, "#ffffff", 0.6)
+	readonly property color lo: dark ? Hue.mix(Hue.kfg, "#ffffff", 0.35) : Hue.mix(Hue.kfg, "#000000", 0.35)
 	readonly property color desk: Hue.mix(Hue.kbg, "#001133", 0.18)
-	readonly property color chrome1: Hue.mix(Hue.k15, Hue.k4, 0.10)
-	readonly property color chrome2: Hue.mix(Hue.k7, Hue.k4, 0.15)
-	readonly property color chrome3: Hue.mix(Hue.k8, Hue.k7, 0.30)
-	readonly property color chrome4: Hue.mix(Hue.k8, "#000000", 0.45)
-	readonly property color paper: Hue.mix(Hue.k15, Hue.k4, 0.07)
-	readonly property color ink: Hue.mix(Hue.kbg, "#000000", 0.30)
+	readonly property color chrome1: dark ? Hue.mix(hi, "#ffffff", 0.14) : Hue.mix(hi, Hue.k4, 0.10)
+	readonly property color chrome2: dark ? hi : Hue.mix(Hue.mix(hi, lo, 0.13), Hue.k4, 0.08)
+	readonly property color chrome3: Hue.mix(hi, lo, dark ? 0.28 : 0.36)
+	readonly property color chrome4: Hue.mix(hi, lo, dark ? 0.62 : 0.68)
+	readonly property color paper: dark ? Hue.mix(Hue.kbg, "#ffffff", 0.07) : Hue.mix(hi, Hue.k4, 0.05)
+	readonly property color ink: lo
+	// the chrome's shine (a gradient's top stop): white on the light chrome, a soft sheen on gunmetal
+	readonly property color shine: dark ? Hue.mix(hi, "#ffffff", 0.34) : "#ffffff"
 	readonly property color lcd: Hue.fromLch(Hue.lch(Hue.k6).l + 0.08, Hue.lch(Hue.k6).c * 0.8, Hue.lch(Hue.k6).h, 1)
 	readonly property color lcdInk: Hue.mix(Hue.k6, "#000000", 0.82)
 	readonly property color lcdGhost: Hue.mix(lcd, lcdInk, 0.14)
@@ -51,6 +60,7 @@ StyleBase {
 	readonly property var skyCs: jelly(sky, 0.62, 0.12, 0.22)
 	readonly property var redCs: jelly(sun, 0.55, 0.14, 0.18)
 	readonly property var limeCs: jelly(lime, 0.60, 0.12, 0.22)
+	readonly property var yellowCs: jelly(yellow, 0.60, 0.12, 0.22)
 
 	// 4. the shared tokens (StyleBase): popups are paper windows on a bezel
 	font: round
@@ -74,7 +84,7 @@ StyleBase {
 	accent: sky
 	accentText: white
 	red: sun
-	barHeight: 24
+	barHeight: 32               // the owner's (2026-12-13): the kit's 24 px left the tray unreadable
 	radius: 14                  // the window frame (l.268)
 	border: 1
 	row: 28                     // a menu row (l.285)
@@ -84,8 +94,8 @@ StyleBase {
 	// 5. motion (kit l.2348-2358, specs/y2k.md): the drop is three frames of 40 ms over 180 ms, the pop
 	// four frames of 45 ms over 180 ms (focus) or 260 ms (desk switch). Linear easing: the frames are
 	// picked from the linear progress, see step() and dropN().
-	foldMs: 180
-	unfoldMs: 260
+	foldMs: 300                 // the strip's cells drop one after another (the owner, 2026-12-13)
+	unfoldMs: 420               // and pop back one after another, left to right
 	foldEasing: Easing.Linear
 	unfoldEasing: Easing.Linear
 	chipMs: 180

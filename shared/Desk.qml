@@ -131,13 +131,15 @@ Scope {
 	// 7. the menus, as Menu.qml's open() takes them: { title, items, pick, here }
 	function sh(cmd: string): var { return () => Sway.run(["sh", "-c", cmd]); }
 	function con(id: int, cmd: string): var { return sh("swaymsg '[con_id=" + id + "]' " + cmd); }
-	function barMenu(): var {
+	// openRec: the recording tier's menu (REC shows only while recording, so its menu lives here too)
+	function barMenu(openRec: var): var {
 		return { title: "", pick: null, here: -1, items: [
 			{ label: "grid overview", act: sh("gridview toggle") },
 			{ label: "themes", act: () => Themes.toggle() },
 			{ sep: true },
 			{ label: Recorder.state === "idle" ? "record screen" : "stop recording", act: () => Recorder.toggle(),
 			  off: Recorder.state === "enc" },
+			{ label: "recording tier: " + Recorder.tier + " …", off: !openRec, act: openRec ?? (() => {}) },
 			{ label: "screenshot: region", act: sh(Sway.bin + "sway-shot region") },
 			{ label: "screenshot: screen", act: sh(Sway.bin + "sway-shot screen") },
 			{ sep: true },
@@ -152,6 +154,59 @@ Scope {
 		].concat(Recorder.tiers.map(t => ({
 			label: t.id.padEnd(8) + " " + t.about, on: t.id === Recorder.tier, act: () => Recorder.setTier(t.id),
 		}))) };
+	}
+	// each group's own right-click menu (CONTRACT.md's Hit table): ✓ marks what is set now
+	function volumeMenu(): var {
+		return { title: "sound", pick: null, here: -1, items: [
+			{ label: "mute", on: Volume.muted, off: !Volume.ready, act: () => Volume.toggleMute() },
+			{ sep: true },
+		].concat(Volume.sinks.map(n => ({ label: Volume.short(n), on: n === Volume.sink, act: () => Volume.choose(n) })), [
+			{ sep: true },
+			{ label: "mixer", act: sh("pavucontrol") },
+		]) };
+	}
+	function brightnessMenu(): var {
+		return { title: "brightness", pick: null, here: -1, items: [100, 70, 50, 30, 10].map(p => ({
+			label: String(p).padStart(3) + " %", on: Brightness.percent === p, act: () => Brightness.set(p),
+		})) };
+	}
+	// the power group's: the profile, the graphics setup (Gfx.qml: a terminal runs gfx, which asks
+	// for sudo and offers the reboot; the running one says "now"), the readings; openStats: StatsPanel
+	function powerMenu(openStats: var): var {
+		const bat = Battery.present ? "battery " + Battery.percent + " %"
+			+ (Battery.charging ? ", charging" : Battery.left ? ", " + Battery.left + " left" : "") : "power";
+		const gfx = !Gfx.present ? [] : [{ sep: true }].concat(Gfx.modes.map(m => ({
+			label: m.id.padEnd(8) + " " + m.about + (m.id === Gfx.now ? "  (now)" : ""),
+			on: m.id === Gfx.next, off: m.id === Gfx.now && !Gfx.pending, act: () => Gfx.set(m.id),
+		})));
+		return { title: bat + (Gfx.pending ? " · " + Gfx.next + " after the reboot" : ""), pick: null, here: -1,
+			items: Stats.names.map((n, i) => ({
+				label: n, on: i === Stats.profile, off: i === 2 && !Stats.canPerf, act: () => Stats.setProfile(i),
+			})).concat(gfx, [
+				{ sep: true },
+				{ label: "readings" + (Stats.temp >= 0 ? "  " + Stats.temp + " °C" : "")
+					+ (Stats.watts >= 0 ? "  " + Math.round(Stats.watts) + " W" : ""), act: openStats },
+			]) };
+	}
+	// the clock's: openCalendar shows the month
+	function clockMenu(openCalendar: var): var {
+		const now = new Date(), time = Qt.formatTime(now, "HH:mm"), date = Qt.formatDate(now, "yyyy-MM-dd");
+		return { title: Qt.formatDate(now, "dddd d MMMM yyyy"), pick: null, here: -1, items: [
+			{ label: "calendar", act: openCalendar },
+			{ sep: true },
+			{ label: "copy " + time, act: () => Sway.run(["wl-copy", time]) },
+			{ label: "copy " + date, act: () => Sway.run(["wl-copy", date]) },
+		] };
+	}
+	// an app's icon: a new window (its desktop entry), close them all; the grid moves them all
+	function groupMenu(group: var): var {
+		const entry = DesktopEntries.heuristicLookup(group.app);
+		const n = group.tasks.length;
+		return { title: entry?.name || group.app, here: desk.deskNum, items: [
+			{ label: "new window", off: !entry, act: () => entry.execute() },
+			{ sep: true },
+			{ label: n > 1 ? "close all " + n : "close", act: () => group.tasks.forEach(t => con(t.id, "kill")()) },
+		], pick: d => group.tasks.forEach(t => Sway.run(["swaymsg", "[con_id=" + t.id + "]", "move", "to", "workspace", "number", String(d)])) };
 	}
 	function taskMenu(t: var): var {
 		const min = Sway.bin + "sway-min";

@@ -1,8 +1,8 @@
 // The bar, one per screen: started by sway's config as
 //   qs -n -p ~/.config/sway/bar
 // (install.sh links ~/.config/sway/bar to this folder). Saving any file here reloads it live.
-// Bar.qml is the bar, Menu.qml its right-click menu and Calendar.qml the clock's month, Audio.qml the volume's devices (each a
-// layer of its own, one per screen); Theme,
+// Bar.qml is the bar, Menu.qml its right-click menu and Calendar.qml the clock's month, Audio.qml the sound & light panel, StatsPanel.qml
+// the power profile and the machine's readings (each a layer of its own, one per screen); Theme, Stats,
 // Sway and Recorder are what it shows (huewire's colours, sway's windows, sway-rec's state);
 // Programs the glyph and colour of what runs in a terminal.
 import QtQuick
@@ -20,10 +20,11 @@ ShellRoot {
 		Scope {
 			id: screen
 			required property ShellScreen modelData
-			Bar { id: bar; modelData: screen.modelData; menu: menu; calendar: calendar; audio: audio }
+			Bar { id: bar; modelData: screen.modelData; menu: menu; calendar: calendar; audio: audio; stats: stats }
 			Menu { id: menu; bar: bar }
 			Calendar { id: calendar; bar: bar }
 			Audio { id: audio; bar: bar }
+			StatsPanel { id: stats; bar: bar }
 		}
 	}
 }

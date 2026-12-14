@@ -50,6 +50,7 @@ good_theme() { # good_theme <themes-dir>: writes <themes-dir>/theme, which passe
 	printf 'import QtQuick\nItem {}\n' > "$d/panel/shell.qml"
 	printf 'import QtQuick\nItem {}\n' > "$d/host/shell.qml"
 	printf 'singleton Style 1.0 Style.qml\n' > "$d/host/qmldir"
+	printf 'import QtQuick\nItem {}\n' > "$d/host/Launcher.qml"
 	printf 'font=Sans 10\n' > "$d/mako/config"
 	printf '[main]\nfont=Sans:size=10\n' > "$d/fuzzel/fuzzel.ini"
 	printf 'default_border none\n' > "$d/sway/look.conf"

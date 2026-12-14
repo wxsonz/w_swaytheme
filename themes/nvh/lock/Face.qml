@@ -103,12 +103,12 @@ Rectangle {
 		}
 	}
 
-	// the exit: everything leaves upward over four held poses once the password was right
+	// the exit: everything leaves upward, eased, once the password was right
 	property real out: 0
 	NumberAnimation on out {
 		running: face.session ? face.session.unlocking : false
 		to: 1
-		duration: 4 * Style.hold
+		duration: Style.ease
 	}
 	readonly property real gone: Style.held(out)
 	Item {
@@ -200,13 +200,11 @@ Rectangle {
 					PropertyAction { target: strap; property: "inverted"; value: true }
 					PauseAnimation { duration: Style.hold }
 					PropertyAction { target: strap; property: "inverted"; value: false }
-					PropertyAction { target: strap; property: "shake"; value: 5 }
-					PauseAnimation { duration: 33 }
-					PropertyAction { target: strap; property: "shake"; value: -4 }
-					PauseAnimation { duration: 33 }
-					PropertyAction { target: strap; property: "shake"; value: 2 }
-					PauseAnimation { duration: 33 }
-					PropertyAction { target: strap; property: "shake"; value: 0 }
+					// a damped, eased shake (was three 33 ms frames)
+					NumberAnimation { target: strap; property: "shake"; to: 6; duration: 45; easing.type: Easing.OutQuad }
+					NumberAnimation { target: strap; property: "shake"; to: -5; duration: 80; easing.type: Easing.InOutQuad }
+					NumberAnimation { target: strap; property: "shake"; to: 3; duration: 80; easing.type: Easing.InOutQuad }
+					NumberAnimation { target: strap; property: "shake"; to: 0; duration: 110; easing.type: Easing.OutQuad }
 				}
 				readonly property color plate: inverted ? Style.sig : face.c.paper
 				readonly property color plateText: inverted ? Style.sigText : face.c.ink
@@ -277,8 +275,27 @@ Rectangle {
 								spacing: 10 * face.k
 								Mono {
 									font.letterSpacing: 0.6 * face.k
-									readonly property int n: face.session ? Math.min(face.session.length, 24) : 0
-									text: "password ▸ " + (n > 0 ? "●".repeat(n) : "—")
+									text: "password ▸"
+								}
+								// something is typed: the bar fills, and kicks at each key (never a count)
+								Rectangle {
+									id: typedBar
+									anchors.verticalCenter: parent.verticalCenter
+									width: 72 * face.k
+									height: 8 * face.k
+									color: "transparent"
+									border { width: 1; color: face.c.line }
+									Rectangle {
+										height: parent.height
+										width: parent.width * typedBar.fill * typedBar.kick
+										color: face.c.fg
+									}
+									property real fill: face.session && face.session.typed ? 1 : 0
+									Behavior on fill { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+									property real kick: 1
+									NumberAnimation on kick { id: kickAnim; running: false; from: 0.7; to: 1; duration: 220; easing.type: Easing.OutCubic }
+									readonly property int taps: face.session ? face.session.taps : 0
+									onTapsChanged: kickAnim.restart()
 								}
 								Mono {
 									font.letterSpacing: 0.6 * face.k

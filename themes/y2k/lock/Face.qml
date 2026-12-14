@@ -16,7 +16,7 @@ Rectangle {
 	readonly property real k: width / 1160
 	readonly property int fails: session ? session.fails : 0
 	readonly property int taps: session ? session.taps : 0
-	readonly property int n: session ? Math.min(session.length, 24) : 0
+	readonly property bool typed: session ? session.typed : false   // never how many characters
 	readonly property bool busy: session ? session.busy : false
 	readonly property bool caps: session ? session.capsLock : false
 	readonly property string notice: session ? session.notice : ""
@@ -59,7 +59,7 @@ Rectangle {
 		GradientStop { position: 1; color: cs[3] }
 	}
 	component Chrome: Gradient {
-		GradientStop { position: 0; color: Style.white }
+		GradientStop { position: 0; color: Style.shine }
 		GradientStop { position: 0.38; color: Style.chrome1 }
 		GradientStop { position: 0.52; color: Style.chrome2 }
 		GradientStop { position: 1; color: Style.chrome1 }
@@ -116,10 +116,10 @@ Rectangle {
 
 	// 3. the wallpaper: the kit's sky gradient (l.182), the sea rings (.sea, l.346), the bubbles (.bub, l.347-348)
 	gradient: Gradient {
-		GradientStop { position: 0; color: Style.white }
+		GradientStop { position: 0; color: Style.shine }
 		GradientStop { position: 0.26; color: Style.skyHi }
 		GradientStop { position: 0.52; color: Hue.mix(Style.sky, Style.white, 0.30) }
-		GradientStop { position: 0.58; color: Style.white }
+		GradientStop { position: 0.58; color: Style.shine }
 		GradientStop { position: 0.59; color: Style.sky }
 		GradientStop { position: 1; color: Style.skyLo }
 	}
@@ -356,18 +356,20 @@ Rectangle {
 					anchors.verticalCenter: parent.verticalCenter
 					spacing: 4 * face.k
 					visible: !face.busy
+					// something is typed: three dots, the pink one moving on at each key (never a count)
 					Repeater {
-						model: face.n
+						model: face.typed ? 3 : 0
 						Rectangle {
 							required property int index
+							anchors.verticalCenter: parent.verticalCenter
 							width: 8 * face.k
 							height: 8 * face.k
 							radius: 4 * face.k
-							color: Style.ink
+							color: index === face.taps % 3 ? Style.pink : Style.chrome4
 						}
 					}
 					Text {
-						visible: face.n === 0
+						visible: !face.typed
 						anchors.verticalCenter: parent.verticalCenter
 						text: "—"
 						color: Style.chrome4

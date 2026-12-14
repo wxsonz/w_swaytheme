@@ -16,6 +16,7 @@ Singleton {
 	readonly property color dim: Qt.rgba(text.r, text.g, text.b, 0.6)
 	readonly property color faint: Qt.rgba(text.r, text.g, text.b, 0.18)
 	readonly property color hover: Qt.rgba(text.r, text.g, text.b, 0.08)
+	readonly property color well: Qt.rgba(text.r, text.g, text.b, 0.06)
 	readonly property color red: "#ff5a4a"
 
 	// the clock's font, as in KDE's panel (size 6 there was too small here)
