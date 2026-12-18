@@ -1,6 +1,7 @@
 // Stats: the machine's readings for the bar's stats item and its panel (StatsPanel). The power
 // profile comes from power-profiles-daemon, which tells (no polling). The rest is stats-read's line:
-// once a minute with the clock, at a profile change or a plug, and every second while a panel is open.
+// once a minute with the clock (and once 3 s after the start), at a profile change or a plug, and every
+// second while a panel is open.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -26,6 +27,7 @@ Singleton {
 	// 2. the readings; -1 (or an empty list): this machine has none, or none was read yet
 	property var raw: ({})
 	property real load: -1                        // the CPU's busy share, 0..1, since the reading before
+	property var history: []                      // the last 12 loads read while no panel shows (about a minute apart), oldest first
 	readonly property bool onAc: raw.ac === 1
 	readonly property int temp: raw.temp > 0 ? Math.round(raw.temp / 1000) : -1          // °C, the CPU
 	readonly property real watts: !onAc && raw.draw > 0 ? raw.draw / 1e6 : -1            // the whole machine, on battery only
@@ -53,6 +55,8 @@ Singleton {
 		if (raw.total > 0 && j.total > raw.total) load = (j.busy - raw.busy) / (j.total - raw.total);
 		if (j.profile !== undefined) fixedProfile = j.profile;
 		if (j.load !== undefined) load = j.load;
+		if (j.history !== undefined) history = j.history;
+		else if (load >= 0 && !live && j.total !== raw.total) history = history.concat([load]).slice(-12);
 		raw = j;
 	}
 	function read(): void { if (!fixture && !live) once.running = true; }
@@ -83,5 +87,12 @@ Singleton {
 		target: UPower
 		function onOnBatteryChanged(): void { root.read(); }
 	}
-	Component.onCompleted: read()
+	// the CPU's share needs two readings: the second comes 3 s after the first, once, so the bar shows
+	// it without waiting a minute (then the clock's tick goes on alone)
+	Timer {
+		id: second
+		interval: 3000
+		onTriggered: root.read()
+	}
+	Component.onCompleted: { read(); second.start(); }
 }

@@ -8,6 +8,15 @@ The power profile and the machine's readings, on every theme's bar: one item, ri
 brightness and before battery, and a panel under it with everything. Asked by the owner on
 2026-12-14, after a boot left the laptop in the quiet profile on mains with nothing showing it.
 
+> 2026-12-18: the owner wanted CPU and RAM always on the bar. w98 has a machine group between the
+> sound and power groups, `Hit "power"`. First drawn like its neighbours (kanji 算 憶, pips, percent),
+> which the owner found blended in and hard to read; redrawn as an Evangelion-style monitor: a dark
+> `Well` cut into the plate, each reading a solid accent `Tag` (CPU, RAM), accent pips and number, a
+> hairline between them; alert at 90 % and over. Then (owner: "their own kind of bar, more
+> appropriate for their function") the pips went: CPU is a Trace (the last 12 minute readings,
+> `Stats.history`, as bars, newest at the right) and RAM a Tank (an outlined fill bar, GB in use). Stats takes its second
+> reading 3 s after the start (once), so the CPU share shows without waiting a minute.
+
 ## Data and clicks (shared, done)
 - `shared/Stats.qml` (singleton, shared/CONTRACT.md): the profile (`profile` 0..2, `code` "eco" |
   "bal" | "perf", `setProfile(i)`, `next()`) and the readings (`temp`, `watts`, `load`, `fans`, …;

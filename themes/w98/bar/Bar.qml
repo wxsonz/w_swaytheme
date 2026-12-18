@@ -2,7 +2,7 @@
 // wells, a raised button per window (the focused one pressed, its accent chip grown in by the focus
 // chip; minimized flat; urgent with a blinking "!" and an alert line), each group named by a kanji mark.
 // Left: the desk map and number, the task strip. Centre: the time and date. Right: REC (a click records),
-// the sound and power groups, each a sunken status panel, the themes button, the tray. What each click does is shared/Hit.qml's; this file only draws.
+// the sound, machine (CPU and RAM) and power groups, each a sunken status panel, the themes button, the tray. What each click does is shared/Hit.qml's; this file only draws.
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
@@ -472,7 +472,126 @@ PanelWindow {
 				Num { text: String(Brightness.percent) }
 			}
 		}
-		// 8 px of bare plate between the two groups
+		// 8 px of bare plate between the groups
+		Item { width: 8; height: bar.h }
+		// the machine group, a NERV-style monitor (Evangelion's HUD grammar: a dark screen cut into the
+		// plate, all-caps English on solid tag blocks, one accent, red only for alarms) so it reads apart
+		// from the steel sound and power panels. Each reading: its tag (CPU, RAM: the accent's fill), a
+		// gauge fit for it (Trace, Tank) and its number, in the accent; alert at 90 % and over. A 1 px
+		// hairline between the two. One click area, the power group's (StatsPanel has the rest). Read
+		// with the clock, so the CPU's share is the minute's average (every second while StatsPanel shows)
+		component Tag: Rectangle {
+			property alias text: tagText.text
+			anchors.verticalCenter: parent.verticalCenter
+			width: tagText.implicitWidth + 8
+			height: 14
+			Text {
+				id: tagText
+				anchors.centerIn: parent
+				color: Style.accentText
+				font { family: Style.mono; pixelSize: 12; letterSpacing: 0.6 }
+			}
+		}
+		// CPU: activity over time, so a trace: the last 12 readings as 3 px bars rising from the floor of a
+		// 14 px field, newest at the right, each in alert at 90 % and over; then the newest in percent
+		component Trace: Row {
+			id: trace
+			property real value: -1
+			property var history: []
+			readonly property bool hot: value >= 0.9
+			visible: value >= 0
+			height: bar.h
+			spacing: 6
+			Tag { text: "CPU"; color: trace.hot ? Style.alert : Style.accent }
+			Item {
+				width: 12 * 4 - 1
+				height: bar.h
+				// the field's floor: a 1 px hairline the bars stand on
+				Rectangle { x: 0; y: 18; width: parent.width; height: 1; color: Style.plate2 }
+				Repeater {
+					// right-aligned: fewer than 12 readings leave the left of the field empty
+					model: trace.history.length ? trace.history : [trace.value]
+					Rectangle {
+						required property real modelData
+						required property int index
+						readonly property int n: trace.history.length || 1
+						x: (12 - n + index) * 4
+						width: 3
+						height: Math.max(2, Math.round(Math.min(1, modelData) * 14))
+						y: 18 - height
+						color: modelData >= 0.9 ? Style.alert : Style.accent
+						// older readings fade back so the newest leads the eye
+						opacity: index === n - 1 ? 1 : 0.7
+					}
+				}
+			}
+			Row {
+				height: bar.h
+				spacing: 1
+				Num { text: String(Math.round(trace.value * 100)); color: trace.hot ? Style.alert : Style.accent }
+				Tele { height: bar.h; text: "%"; color: Style.dim }
+			}
+		}
+		// RAM: a share of a fixed capacity, so a tank: a 1 px outline 48 x 10 filled from the left to the
+		// share in use (alert at 90 % and over); then the GB in use, one decimal
+		component Tank: Row {
+			id: tank
+			property real value: -1
+			property real used: 0
+			readonly property bool hot: value >= 0.9
+			readonly property color tone: hot ? Style.alert : Style.accent
+			visible: value >= 0
+			height: bar.h
+			spacing: 6
+			Tag { text: "RAM"; color: tank.tone }
+			Item {
+				width: 48
+				height: bar.h
+				Rectangle {
+					anchors.verticalCenter: parent.verticalCenter
+					width: 48
+					height: 10
+					color: "transparent"
+					border { color: tank.tone; width: 1 }
+					Rectangle {
+						x: 2
+						y: 2
+						height: 6
+						width: Math.round(44 * Math.max(0, Math.min(1, tank.value)))
+						color: tank.tone
+					}
+				}
+			}
+			Row {
+				height: bar.h
+				spacing: 1
+				Num { text: tank.used.toFixed(1); color: tank.tone }
+				Tele { height: bar.h; text: "G"; color: Style.dim }
+			}
+		}
+		Item {
+			id: machine
+			readonly property real cpu: Stats.load
+			readonly property real mem: Stats.memTotal > 0 ? Stats.memUsed / Stats.memTotal : -1
+			visible: cpu >= 0 || mem >= 0
+			width: monitor.width
+			height: bar.h
+			Well {
+				id: monitor
+				pad: 6
+				gap: 8
+				Trace { value: machine.cpu; history: Stats.history }
+				Rectangle {
+					visible: machine.cpu >= 0 && machine.mem >= 0
+					anchors.verticalCenter: parent.verticalCenter
+					width: 1
+					height: 12
+					color: Style.plate2
+				}
+				Tank { value: machine.mem; used: Stats.memUsed }
+			}
+			Hit { owner: bar; does: "power" }
+		}
 		Item { width: 8; height: bar.h }
 		// the power group: the battery (its kanji and pips alert while low), the time left or CHG, the
 		// profile's code (ink in perf), the graphics mode (gfx's code, IGP›DGP while a switch is pending,
