@@ -9,7 +9,7 @@ A PC-98 deck with Vectorheart telemetry: opaque plates with steel bevels, 16-dot
 
 ## Look
 
-- Bar: 24 px high, DotGothic16 16 px on the 8 x 16 cell, reverse-video focused task, pip gauges for volume and battery, the desk map and a steel divider (see `bar/`).
+- Bar: 24 px high, an instrument console on the steel plate (rev 3, specs/w98-bar.md): readings on dark monitors in 7-segment digits, labels silkscreened beside them that light as lamps, knobs with LED rings for volume and brightness, LEDs for the power profile and graphics setup, a segmented clock display with Japanese weekday annunciators, window keys pressed when focused, the battery at the right end (see `bar/`).
 - Popups: square plates with a 2 px raised bevel and a title strip in Barlow Condensed bold; menu rows 24 px, the selected row reverse video (see `bar/`).
 - Lock: derived from the style's rules, since the kit has none for w-98: a bevelled plate on the 8 x 16 cell, the alert tape for failures, a pip gauge for the password length (see `lock/`).
 - Notifications (mako): a toast plate 360 px wide, square corners, 2 px border, 8 px padding; the app name is the who-line (Barlow Condensed bold 13 px), the summary and body are DotGothic16 16 px; an urgent notification is underlined with a "!" and stays until dismissed.

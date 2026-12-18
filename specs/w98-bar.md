@@ -1,7 +1,72 @@
-# Spec: w-98's bar, rev 2 (a bar of its own)
+# Spec: w-98's bar, rev 3 (an instrument console)
+
+The owner, 2026-12-19: the bar should look "more like an actual thing that would appear in anime
+while still not too distracting", the whole bar, not one group. Rev 3 keeps the kit's tokens (the
+steel plate and its bevels, huewire's roles, DotGothic16 / Share Tech Mono, the 24 px bar, stepped
+motion) and redraws every part as one console of a mecha cockpit or a control room: readings on
+monitors, labels silkscreened on the plate, lamps, keys. Then, the same day, the owner made it
+smaller: the volume and brightness as knobs with LED rings and a pictogram each, the power profile
+and graphics setup as a pictogram and three LEDs each, the themes key a pictogram, the battery a
+segmented cell at the right end, the centre one segmented display with Japanese annunciators. It departs from the kit's flat bar sample
+(rev 2 below followed it). Sources: ~/_research/design/references/industrial-panel-layout.md (a
+label beside its readout, red only for a fault, calm monochrome otherwise), the kit's own
+telemetry and alert tape, and the anime HUD conventions found in fan analyses (dark screens,
+caps labels, one accent, 7-segment counters); see specs/stats.md for the machine units' history.
+
+## Parts (components in Bar.qml)
+| Part | Is |
+|---|---|
+| `Well` | a monitor: a dark well (`Style.ground`, 2 px sunk bevel) 20 px tall at y 2 |
+| `Lamp` | a legend in Share Tech Mono 12 px in a 14 px box, 3 px in. glow 0 off (a silkscreen label, `Style.dim`), 1 lit (the tone's legend in a 1 px frame of it), 2 alarm (a fill of the tone, the ground's legend) |
+| `Digit`, `Readout` | 7-segment digits drawn as rectangles, 2 px strokes, open corners: 8 x 14 for readings, 10 x 16 for the time. Unlit segments in the lit colour at 14 % over the ground; leading zeros unlit; a point and a colon are 2 x 2 dots |
+| `Matrix` | a letter on a 5 x 7 dot matrix, 2 px a dot (10 x 14), the unlit dots as 1 px ghosts: the month (7-segment digits can't draw letters; clock displays use a matrix) |
+| `Scope` | activity over time (CPU, GPU): the last 12 readings as a stepped line, 3 px a reading, the newest 2 px thick, over a baseline (40 %) and a dotted half line (14 %); 36 x 14 |
+| `Thermo` | a temperature (CPU, GPU): a 4 x 14 tube (1 px outline at 40 %) with a 2 px column filled from the foot over 30 to 95 °C, then the degrees on digits and a ° (Share Tech Mono 12, dim). At 85 °C and over (`hotC`, as StatsPanel's) the unit is hot |
+| `Tank` | a share of a capacity (RAM): a 36 x 8 outline (40 %) filled from the left, quarter ticks under it |
+| `Pict` | a 12 x 12 pictogram, 1 px a dot, from `bar.picts`: speaker, speaker crossed, sun, gauge, chip, palette, bolt |
+| `Knob`, `Dial` | a level you set (volume, brightness): the pictogram, a 16 x 16 knob on the plate (an 8 px round body, plate2 with a dark rim, a 2 px pointer dot) in a ring of 9 LEDs (2 x 2) on a 270° arc lit up to the level, then the level on a small monitor |
+| `Led` | a 6 px round LED: on, its colour with a 1 px glint; off, its colour at 25 % over the ground; `next`, ringed in its colour |
+| `Cells` | the battery: a 23 x 10 outline with a 2 x 4 nub, 5 cells (3 x 6), one lit per 20 % |
+| `Unit` | a Lamp as its label, 2 px, then a monitor with the reading, its sign (Share Tech Mono 10, dim), the unit's instruments and, given `celsius`, a Thermo. Hot (a share at 90 % and over, or 85 °C and over): the label alarms and the monitor turns `Style.alert` |
+| `Groove` | the seam between zones, as rev 2 |
+
+## Layout
+- Left: DESK and its monitor (the 5 x 5 map, cells 5 x 2 px: the desk in force lit, desks with
+  windows at 40 %, the rest 14 %; then the desk's number on two digits; out of the grid, the desk's
+  name), MIN n and OUT n on the plate while there are any, a seam, 窓, the window keys.
+- A window key: raised `Style.plate2`, label in `Style.subtle`. Focused: pressed (sunk bevel,
+  content 1 px down and right), a ▶ in the accent, label in `Style.ink`, and a 2 px lamp strip in
+  the accent along the inside foot, grown in by the focus chip (four steps, as rev 2's fill).
+  Minimized: flat, "(label)" dim. Urgent: the strip and label in alert, the blinking "!".
+- Centre, the owner's "full segmented display with Japanese text": one monitor centred on the
+  screen: the weekday's annunciators 日 月 火 水 木 金 土 (`Style.cjk`, Noto Sans CJK JP bold 11 px;
+  today's in the accent, the others at 22 %, as a Japanese display's printed legends), a rule, the
+  day on two digits and the month in English on the matrix ("19 DEC"), a rule, the time on big
+  digits. The window keys stop at `clockLeft`.
+- Right, zones parted by seams: REC (a lamp; recording it blinks between alarm and lit and a
+  monitor counts the time, the tier after it) | the dials: speaker (volume; muted, crossed in
+  caution, the level dim) and sun (brightness) | CPU (with its temperature), RAM, GPU (with the
+  temperature of the card shown: the 4060 while awake, else the iGPU) | the modes: the gauge and three LEDs
+  for the power profile (eco, balanced, performance), the chip and three LEDs for the graphics setup
+  (iGPU, hybrid, dGPU), low to high from left to right in `Style.levels` (huewire's green, yellow
+  and red slots: the theme's colours, read as low, mid, high); the one in force on, the setup the
+  next boot brings ringed | the themes key (the palette), the tray, and rightmost the battery (a
+  monitor: the cells, the charge on digits, the bolt while charging or the time left on battery;
+  low, all in alert).
+- Clicks as before (shared/Hit.qml): map, task, group, clock, rec, volume, brightness, power (the
+  machine units, the modes, the battery), themes, tray, bar.
+
+## Rules
+- At rest: no fills but the keys' faces; one accent for everything lit; red only for a fault
+  (hot, low battery, recording, urgent), and for the "high" mode LED, which the owner asked for.
+- No timer added: readings change with the clock's minute; the one blink is rev 2's (REC, urgent).
+
+# Rev 2 (a bar of its own), kept for the record
 
 > 2026-12-14: the right side is now two sunken status panels, sound and power (specs/bar-groups.md);
 > REC is always there, `録 REC` in dim while idle.
+> 2026-12-19: between the two sits the machine console, three small monitors for CPU, RAM and GPU
+> (specs/stats.md).
 
 The owner, 2026-12-14: the w-98 bar looked like a copy of simple and nvh (a flat strip of text).
 Rev 2 builds the bar from the kit's own w-98 parts instead of its flat bar sample: the whole bar is

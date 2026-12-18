@@ -18,6 +18,9 @@ StyleBase {
 	readonly property color alert: Hue.k1
 	readonly property color caution: Hue.k3
 	readonly property color info: Hue.k6
+	// low, mid, high: huewire's green, yellow and red slots, for the bar's mode LEDs (power profile,
+	// graphics setup): the theme's own colours, read as a level at a glance
+	readonly property var levels: [Hue.k2, Hue.k3, Hue.k1]
 	// the kit's --faint: ksurf2 at 78% in sRGB with kfg (srgb, not oklab, as the kit's color-mix)
 	readonly property color empty: srgb(Hue.ksurf2, Hue.kfg, 0.22)
 	readonly property color hair: empty
@@ -26,6 +29,8 @@ StyleBase {
 	readonly property string mono: "Share Tech Mono"
 	readonly property string telop: "Barlow Condensed"
 	readonly property string glyphs: "JetBrainsMonoNL Nerd Font"
+	// the clock's weekday annunciators (日 to 土): a CJK face clean at 11 px, where DotGothic16 blurs
+	readonly property string cjk: "Noto Sans CJK JP"
 
 	// 3. the cell: sizes are whole 8 px across and 16 px down (kit l.1090); motion holds are 40 ms
 	readonly property int cell: 8

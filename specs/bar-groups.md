@@ -51,6 +51,8 @@ The strip of ruled `Part`s stays nvh's idiom; there are just fewer, wider cells.
 - Delete the stats `Part` and the old battery `Part`.
 
 ### w98: sunken status panels (themes/w98/bar/Bar.qml)
+> 2026-12-19: superseded by w98's rev 3, an instrument console (specs/w98-bar.md); the groups and
+> their clicks stay.
 Each group sits in a Windows-98 status panel: a sunken box with the plate's own colour, like the
 classic tray area. It is not a dark well.
 - A new component `Box: Item`: 20 px high at y 2, a sunken `Bevel` (lo top/left, hi bottom/right:
