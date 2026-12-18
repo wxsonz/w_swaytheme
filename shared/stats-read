@@ -10,6 +10,8 @@
 #   khz cap       the fastest core's clock now, and the highest allowed (scaling_max_freq)
 #   memTotal memAvail kB
 #   gpu %  gpuTemp m°C     the amdgpu card       ssd m°C   the first NVMe drive
+#   dgpu %  dgpuTemp m°C   an NVIDIA card, only while it is awake (runtime "active"): nvidia-smi, the
+#                          one process a reading may start; a sleeping card is never woken for it
 #   full design µWh  cycles                      the battery's capacity now and new
 #   fans [{"l": "cpu_fan", "v": 3100}, ...]      every fan the first hwmon with fans has
 S=/sys/class
@@ -36,6 +38,8 @@ for d in $S/power_supply/*; do
 done
 for d in $S/drm/card[0-9]*/device; do [ -e "$d/gpu_busy_percent" ] && { card=$d; break; }; done
 for d in $S/hwmon/hwmon*; do [ -e "$d/fan1_input" ] && { fanhw=$d; break; }; done
+nv= smi=$(command -v nvidia-smi)
+for d in $S/drm/card[0-9]*/device; do rd v "$d/vendor"; [ "$v" = 0x10de ] && { nv=$d; break; }; done
 labels=()
 for f in $fanhw/fan*_input; do
 	[ -e "$f" ] || continue
@@ -45,7 +49,7 @@ for f in $fanhw/fan*_input; do
 done
 
 one() {
-	local ac draw pkg temp gpu gputemp ssd full design cycles khz=-1 cap v f i=0 fans= u n s idle w q sq st k mt=-1 ma=-1
+	local ac draw pkg temp gpu gputemp ssd full design cycles khz=-1 cap v f i=0 fans= u n s idle w q sq st k mt=-1 ma=-1 dg=-1 dgt=-1 rs
 	rd ac "$mains/online"; rd draw "$bat/power_now"; rd pkg "$amd/power1_input"; rd temp "$cpu/temp1_input"
 	rd gpu "$card/gpu_busy_percent"; rd gputemp "$amd/temp1_input"; rd ssd "$nvme/temp1_input"
 	rd full "$bat/energy_full"; rd design "$bat/energy_full_design"; rd cycles "$bat/cycle_count"
@@ -57,13 +61,22 @@ one() {
 		[ -e "$f" ] || continue
 		rd v "$f"; fans+="${fans:+, }{\"l\": \"${labels[i]}\", \"v\": $v}"; i=$((i + 1))
 	done
+	if [ -n "$nv" ] && [ -n "$smi" ]; then
+		rd rs "$nv/power/runtime_status"
+		if [ "$rs" = active ]; then
+			IFS=', ' read -r dg dgt < <("$smi" --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null)
+			dgt=${dgt%%.*}
+			[[ $dg =~ ^[0-9]+$ ]] || dg=-1
+			[[ $dgt =~ ^[0-9]+$ ]] && dgt=$((dgt * 1000)) || dgt=-1
+		fi
+	fi
 	read -r _ u n s idle w q sq st _ < /proc/stat
 	while read -r k v _; do
 		case $k in MemTotal:) mt=$v ;; MemAvailable:) ma=$v; break ;; esac
 	done < /proc/meminfo
-	printf '{"ac": %d, "draw": %d, "pkg": %d, "temp": %d, "busy": %d, "total": %d, "khz": %d, "cap": %d, "memTotal": %d, "memAvail": %d, "gpu": %d, "gpuTemp": %d, "ssd": %d, "full": %d, "design": %d, "cycles": %d, "fans": [%s]}\n' \
+	printf '{"ac": %d, "draw": %d, "pkg": %d, "temp": %d, "busy": %d, "total": %d, "khz": %d, "cap": %d, "memTotal": %d, "memAvail": %d, "gpu": %d, "gpuTemp": %d, "ssd": %d, "full": %d, "design": %d, "cycles": %d, "dgpu": %d, "dgpuTemp": %d, "fans": [%s]}\n' \
 		"$ac" "$draw" "$pkg" "$temp" $((u + n + s + q + sq + st)) $((u + n + s + q + sq + st + idle + w)) \
-		"$khz" "$cap" "$mt" "$ma" "$gpu" "$gputemp" "$ssd" "$full" "$design" "$cycles" "$fans"
+		"$khz" "$cap" "$mt" "$ma" "$gpu" "$gputemp" "$ssd" "$full" "$design" "$cycles" "$dg" "$dgt" "$fans"
 }
 
 one

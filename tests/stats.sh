@@ -6,7 +6,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 python3 - "$root/shared/stats-read" "$root/tests/fixtures/stats.json" <<'PY'
 import json, subprocess, sys
-want = "ac draw pkg temp busy total khz cap memTotal memAvail gpu gpuTemp ssd full design cycles".split()
+want = "ac draw pkg temp busy total khz cap memTotal memAvail gpu gpuTemp ssd full design cycles dgpu dgpuTemp".split()
 fails = 0
 def check(name, line):
 	global fails

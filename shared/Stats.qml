@@ -28,6 +28,7 @@ Singleton {
 	property var raw: ({})
 	property real load: -1                        // the CPU's busy share, 0..1, since the reading before
 	property var history: []                      // the last 12 loads read while no panel shows (about a minute apart), oldest first
+	property var gpuHistory: []                   // the same for gpuNow, 0..1
 	readonly property bool onAc: raw.ac === 1
 	readonly property int temp: raw.temp > 0 ? Math.round(raw.temp / 1000) : -1          // °C, the CPU
 	readonly property real watts: !onAc && raw.draw > 0 ? raw.draw / 1e6 : -1            // the whole machine, on battery only
@@ -38,6 +39,12 @@ Singleton {
 	readonly property real memUsed: memTotal > 0 ? (raw.memTotal - raw.memAvail) / 1048576 : -1
 	readonly property int gpu: raw.gpu ?? -1                                             // % busy
 	readonly property int gpuTemp: raw.gpuTemp > 0 ? Math.round(raw.gpuTemp / 1000) : -1
+	readonly property int dgpu: raw.dgpu ?? -1                                           // % busy, the NVIDIA card while awake
+	readonly property int dgpuTemp: raw.dgpuTemp > 0 ? Math.round(raw.dgpuTemp / 1000) : -1
+	// the GPU doing the work: the NVIDIA card while it is awake, else the amdgpu one
+	readonly property int gpuNow: dgpu >= 0 ? dgpu : gpu
+	readonly property string gpuName: dgpu >= 0 ? "dgpu" : "igpu"
+	readonly property int gpuTempNow: dgpu >= 0 ? dgpuTemp : gpuTemp            // °C, of gpuNow's card
 	readonly property int ssd: raw.ssd > 0 ? Math.round(raw.ssd / 1000) : -1             // °C
 	readonly property int health: raw.full > 0 && raw.design > 0 ? Math.round(raw.full * 100 / raw.design) : -1   // % of the new battery
 	readonly property int cycles: raw.cycles ?? -1
@@ -55,8 +62,12 @@ Singleton {
 		if (raw.total > 0 && j.total > raw.total) load = (j.busy - raw.busy) / (j.total - raw.total);
 		if (j.profile !== undefined) fixedProfile = j.profile;
 		if (j.load !== undefined) load = j.load;
+		const fresh = !live && j.total !== raw.total;     // a minute reading, not the panel's per-second one
 		if (j.history !== undefined) history = j.history;
-		else if (load >= 0 && !live && j.total !== raw.total) history = history.concat([load]).slice(-12);
+		else if (load >= 0 && fresh) history = history.concat([load]).slice(-12);
+		const g = (j.dgpu ?? -1) >= 0 ? j.dgpu : (j.gpu ?? -1);
+		if (j.gpuHistory !== undefined) gpuHistory = j.gpuHistory;
+		else if (g >= 0 && fresh) gpuHistory = gpuHistory.concat([g / 100]).slice(-12);
 		raw = j;
 	}
 	function read(): void { if (!fixture && !live) once.running = true; }

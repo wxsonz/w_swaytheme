@@ -203,10 +203,12 @@ PanelWindow {
 				value: Stats.memUsed.toFixed(1) + " / " + Stats.memTotal.toFixed(1) + " GB"
 			}
 
-			Item { width: 1; height: 8; visible: Stats.gpu >= 0 }
-			Head { text: "graphics"; visible: Stats.gpu >= 0 }
-			Line { visible: Stats.gpu >= 0; label: "busy"; meter: Stats.gpu / 100; value: Stats.gpu + " %" }
-			Line { visible: Stats.gpuTemp >= 0; label: "temp"; meter: (Stats.gpuTemp - 30) / 65; hot: Stats.gpuTemp >= 85; value: pop.deg(Stats.gpuTemp) }
+			Item { width: 1; height: 8; visible: Stats.gpu >= 0 || Stats.dgpu >= 0 }
+			Head { text: "graphics"; visible: Stats.gpu >= 0 || Stats.dgpu >= 0 }
+			Line { visible: Stats.dgpu >= 0; label: "dgpu busy"; meter: Stats.dgpu / 100; value: Stats.dgpu + " %" }
+			Line { visible: Stats.dgpuTemp >= 0; label: "dgpu temp"; meter: (Stats.dgpuTemp - 30) / 65; hot: Stats.dgpuTemp >= 85; value: pop.deg(Stats.dgpuTemp) }
+			Line { visible: Stats.gpu >= 0; label: "igpu busy"; meter: Stats.gpu / 100; value: Stats.gpu + " %" }
+			Line { visible: Stats.gpuTemp >= 0; label: "igpu temp"; meter: (Stats.gpuTemp - 30) / 65; hot: Stats.gpuTemp >= 85; value: pop.deg(Stats.gpuTemp) }
 
 			Item { width: 1; height: 8; visible: Stats.ssd >= 0 }
 			Head { text: "disk"; visible: Stats.ssd >= 0 }

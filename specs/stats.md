@@ -14,7 +14,22 @@ brightness and before battery, and a panel under it with everything. Asked by th
 > `Well` cut into the plate, each reading a solid accent `Tag` (CPU, RAM), accent pips and number, a
 > hairline between them; alert at 90 % and over. Then (owner: "their own kind of bar, more
 > appropriate for their function") the pips went: CPU is a Trace (the last 12 minute readings,
-> `Stats.history`, as bars, newest at the right) and RAM a Tank (an outlined fill bar, GB in use). Stats takes its second
+> `Stats.history`, as bars, newest at the right) and RAM a Tank (an outlined fill bar, GB in use).
+> Then GPU, a third Trace: `Stats.gpuNow`, the NVIDIA card's busy share while it is awake (stats-read
+> runs nvidia-smi only when its runtime status is "active", never waking it), else the amdgpu one.
+> 2026-12-19, the owner: make it "more like an actual thing that would appear in anime while still
+> not too distracting", a new arrangement (then the whole bar so: specs/w98-bar.md, rev 3, whose
+> parts supersede the sizes below: digits 8 x 14, instruments 14 tall). Now a console of three small monitors set into the
+> plate (Unit, in Bar.qml), each with its label silkscreened beside it (Share Tech Mono 12, dim; a
+> label is 2 px from its monitor, units 12 px apart, so it reads as its monitor's). A monitor (a
+> Well) shows its number on 7-segment digits drawn as rectangles (8 x 14, 2 px strokes; the unlit
+> segments in the accent at 14 % over the ground, leading zeros unlit: an instrument, as the
+> countdowns and readouts of anime control rooms are), its sign (% or G) and an instrument fit for
+> it: CPU and GPU a Scope (the last 12 readings as a stepped line, 3 px a reading, the newest 2 px
+> thick, over a baseline and a dotted half line), RAM a Tank (an outline 36 x 8 filled from the
+> left, quarter ticks under it). Calm at rest: no fills, one accent. At 90 % and over the label
+> lights as a lamp (an alert fill, the ground's ink) and that monitor turns alert: red only for a
+> fault (the industrial panel rule, ~/_research/design/references/industrial-panel-layout.md). Stats takes its second
 > reading 3 s after the start (once), so the CPU share shows without waiting a minute.
 
 ## Data and clicks (shared, done)
